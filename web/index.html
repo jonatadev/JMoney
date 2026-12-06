@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JMoney — Sistema Bancário C++23 (WebAssembly CRT)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="crt-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="led led-on" id="status-led"></span>
+        <strong>JMONEY</strong>
+        <span class="badge">C++23 WASM</span>
+        <span class="subtitle">ULTRA-LEDGER &amp; SISBACEN TUI</span>
+      </div>
+      <div class="topbar-meta">
+        <span id="storage-status" class="meta-pill">STORAGE: LOCAL</span>
+        <button id="btn-scanline" class="meta-btn" title="Alternar efeito sutil de scanlines CRT">CRT FX: OFF</button>
+      </div>
+    </header>
+
+    <main class="monitor-frame" id="monitor-frame">
+      <div id="terminal-container" class="terminal-container"></div>
+      <div class="scanline-overlay" id="scanline-overlay" aria-hidden="true"></div>
+
+      <div id="loading-overlay" class="overlay">
+        <div class="overlay-card">
+          <div class="spinner"></div>
+          <p id="loading-text">CARREGANDO MOTOR CONTABIL C++23 (WEBASSEMBLY)...</p>
+        </div>
+      </div>
+
+      <div id="exit-overlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2>SESSAO DO TERMINAL ENCERRADA</h2>
+          <p>Os dados do Livro-Razao permanecem salvos localmente no navegador.</p>
+          <button id="btn-restart" class="primary-btn">REINICIAR TERMINAL JMONEY</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="dock" aria-label="Atalhos rapidos do terminal">
+      <div class="dock-group">
+        <button class="key-btn" data-keycode="17"><kbd>F1</kbd> Ajuda</button>
+        <button class="key-btn" data-keycode="19"><kbd>F3</kbd> Novo</button>
+        <button class="key-btn" data-keycode="21"><kbd>F5</kbd> Extrato</button>
+        <button class="key-btn" data-keycode="22"><kbd>F6</kbd> Contas</button>
+        <button class="key-btn" data-keycode="23"><kbd>F7</kbd> Postar</button>
+        <button class="key-btn" data-keycode="24"><kbd>F8</kbd> Tema</button>
+        <button class="key-btn" data-keycode="26"><kbd>F10</kbd> Telas</button>
+        <button class="key-btn" data-keycode="28"><kbd>F12</kbd> Boot</button>
+        <button class="key-btn" data-keycode="3"><kbd>Esc</kbd> Voltar</button>
+      </div>
+      <div class="dock-group dock-actions">
+        <button id="btn-csv" class="action-btn" title="Exportar extrato atual para CSV">Baixar CSV</button>
+        <button id="btn-bacen" class="action-btn" title="Sincronizar Dolar PTAX, Euro, SELIC e IPCA do Banco Central">BACEN Sync</button>
+        <button id="btn-reset" class="action-btn danger-btn" title="Restaurar dados de demonstracao originais">Reset Demo</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.js"></script>
+  <script src="./jmoney.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

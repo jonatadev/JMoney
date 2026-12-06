@@ -1,0 +1,65 @@
+cmake_minimum_required(VERSION 3.20)
+project(JMoney VERSION 2.10.04 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(EMSCRIPTEN)
+    add_compile_options(-Wall -Wextra -Wpedantic -O2)
+
+    add_executable(jmoney
+        src/web_main.cpp
+        src/domain/ledger.cpp
+        src/tui/terminal.cpp
+        src/tui/app.cpp
+    )
+
+    target_include_directories(jmoney PRIVATE src)
+
+    set_target_properties(jmoney PROPERTIES
+        OUTPUT_NAME "jmoney"
+        SUFFIX ".js"
+    )
+
+    target_link_options(jmoney PRIVATE
+        -O2
+        -sALLOW_MEMORY_GROWTH=1
+        -sMODULARIZE=1
+        -sEXPORT_NAME=createJMoneyModule
+        -sENVIRONMENT=web
+        -sNO_EXIT_RUNTIME=1
+        -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,FS
+        -sEXPORTED_FUNCTIONS=_jmoney_init,_jmoney_tick,_jmoney_key_event,_jmoney_is_running,_jmoney_restart,_jmoney_force_redraw,_jmoney_export_csv,_jmoney_set_bacen_rates,_jmoney_reset_demo
+    )
+else()
+    if(MINGW)
+        add_compile_options(-Wall -Wextra -Wpedantic -O2)
+        add_link_options(-static -static-libgcc -static-libstdc++)
+    elseif(MSVC)
+        add_compile_options(/W4 /utf-8 /O2)
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        add_compile_options(-Wall -Wextra -Wpedantic -O2)
+    endif()
+
+    set(JMONEY_SOURCES
+        src/main.cpp
+        src/domain/ledger.cpp
+        src/tui/terminal.cpp
+        src/tui/app.cpp
+    )
+
+    if(WIN32)
+        enable_language(RC)
+        list(APPEND JMONEY_SOURCES assets/jmoney.rc)
+    endif()
+
+    add_executable(jmoney ${JMONEY_SOURCES})
+
+    if(WIN32)
+        target_link_libraries(jmoney PRIVATE winhttp)
+    endif()
+
+    target_include_directories(jmoney PRIVATE src)
+endif()
+

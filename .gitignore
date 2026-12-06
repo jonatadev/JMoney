@@ -1,0 +1,15 @@
+# Build outputs
+build/
+build-web/
+dist/
+*.exe
+*.o
+*.obj
+*.wasm
+web/jmoney.js
+web/jmoney.wasm
+
+# Temporary / OS files
+*.tmp
+.DS_Store
+Thumbs.db
