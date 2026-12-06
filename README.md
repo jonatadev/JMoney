@@ -21,6 +21,9 @@
   <img src="https://img.shields.io/badge/CMake-3.20+-064F8C?style=flat-square&logo=cmake&logoColor=white" alt="CMake 3.20+" />
   <img src="https://img.shields.io/badge/Dependencies-Zero-00E676?style=flat-square" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20Web-24292F?style=flat-square" alt="Platforms" />
+  <a href="https://github.com/jonatadev/JMoney/releases">
+    <img src="https://img.shields.io/github/v/release/jonatadev/JMoney?style=flat-square&color=00E676&label=Release" alt="Latest Release" />
+  </a>
   <a href="LICENSE">
     <img src="https://img.shields.io/github/license/jonatadev/JMoney?style=flat-square&color=00E676" alt="MIT License" />
   </a>
@@ -91,6 +94,10 @@ This project uses exclusively the **C++23 Standard Library (STL)** and native OS
 ---
 
 ## 3. Building & Running (Windows & Linux)
+
+### Pre-built Binaries (GitHub Releases)
+
+Download standalone static binaries (`jmoney-windows-x64.exe` / `jmoney-windows-x64.zip` and `jmoney-linux-x64` / `jmoney-linux-x64.tar.gz`) with `SHA256SUMS.txt` directly from [**GitHub Releases**](https://github.com/jonatadev/JMoney/releases).
 
 ### On Linux (Ubuntu / Debian)
 
