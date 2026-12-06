@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
             filter.end_date = "2026-02-28";
             auto [rows, sum] = engine.query_statement(filter);
 
-            std::cout << "[JMONEY SELF-TEST] Statement for C/C 1042-0 (Feb/2026):\n"
+            std::cout << "[JMONEY SELF-TEST] Statement for Acct 1042-0 (Feb/2026):\n"
                       << "  Opening Balance : R$ " << jmoney::domain::LedgerEngine::format_currency(sum.opening_balance_cents) << "\n"
                       << "  Total Credits   : R$ " << jmoney::domain::LedgerEngine::format_currency(sum.total_credits_cents) << "\n"
                       << "  Total Debits    : R$ " << jmoney::domain::LedgerEngine::format_currency(sum.total_debits_cents) << "\n"
@@ -52,7 +52,7 @@ int main(int argc, char* argv[]) {
             std::string delta2 = buf.render_ansi_diff(); // Should be empty since buffer is unchanged
 
             std::string csv_err;
-            auto csv_path = data_path.parent_path() / "extrato_export.csv";
+            auto csv_path = data_path.parent_path() / "statement_export.csv";
             bool csv_ok = engine.export_csv(filter, csv_path, csv_err);
 
             std::string bacen_msg;

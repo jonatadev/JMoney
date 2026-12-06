@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JMoney — Sistema Bancário C++23 (WebAssembly CRT)</title>
+  <title>JMoney — C++23 Banking System (WebAssembly CRT)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
@@ -21,7 +21,7 @@
       </div>
       <div class="topbar-meta">
         <span id="storage-status" class="meta-pill">STORAGE: LOCAL</span>
-        <button id="btn-scanline" class="meta-btn" title="Alternar efeito sutil de scanlines CRT">CRT FX: OFF</button>
+        <button id="btn-scanline" class="meta-btn" title="Toggle subtle CRT scanline effect">CRT FX: OFF</button>
       </div>
     </header>
 
@@ -32,35 +32,35 @@
       <div id="loading-overlay" class="overlay">
         <div class="overlay-card">
           <div class="spinner"></div>
-          <p id="loading-text">CARREGANDO MOTOR CONTABIL C++23 (WEBASSEMBLY)...</p>
+          <p id="loading-text">LOADING C++23 ACCOUNTING ENGINE (WEBASSEMBLY)...</p>
         </div>
       </div>
 
       <div id="exit-overlay" class="overlay hidden">
         <div class="overlay-card">
-          <h2>SESSAO DO TERMINAL ENCERRADA</h2>
-          <p>Os dados do Livro-Razao permanecem salvos localmente no navegador.</p>
-          <button id="btn-restart" class="primary-btn">REINICIAR TERMINAL JMONEY</button>
+          <h2>TERMINAL SESSION ENDED</h2>
+          <p>General Ledger data remains saved locally in your browser.</p>
+          <button id="btn-restart" class="primary-btn">RESTART JMONEY TERMINAL</button>
         </div>
       </div>
     </main>
 
-    <footer class="dock" aria-label="Atalhos rapidos do terminal">
+    <footer class="dock" aria-label="Quick terminal shortcuts">
       <div class="dock-group">
-        <button class="key-btn" data-keycode="17"><kbd>F1</kbd> Ajuda</button>
-        <button class="key-btn" data-keycode="19"><kbd>F3</kbd> Novo</button>
-        <button class="key-btn" data-keycode="21"><kbd>F5</kbd> Extrato</button>
-        <button class="key-btn" data-keycode="22"><kbd>F6</kbd> Contas</button>
-        <button class="key-btn" data-keycode="23"><kbd>F7</kbd> Postar</button>
-        <button class="key-btn" data-keycode="24"><kbd>F8</kbd> Tema</button>
-        <button class="key-btn" data-keycode="26"><kbd>F10</kbd> Telas</button>
+        <button class="key-btn" data-keycode="17"><kbd>F1</kbd> Help</button>
+        <button class="key-btn" data-keycode="19"><kbd>F3</kbd> New</button>
+        <button class="key-btn" data-keycode="21"><kbd>F5</kbd> Filter</button>
+        <button class="key-btn" data-keycode="22"><kbd>F6</kbd> Accounts</button>
+        <button class="key-btn" data-keycode="23"><kbd>F7</kbd> Post</button>
+        <button class="key-btn" data-keycode="24"><kbd>F8</kbd> Theme</button>
+        <button class="key-btn" data-keycode="26"><kbd>F10</kbd> Views</button>
         <button class="key-btn" data-keycode="28"><kbd>F12</kbd> Boot</button>
-        <button class="key-btn" data-keycode="3"><kbd>Esc</kbd> Voltar</button>
+        <button class="key-btn" data-keycode="3"><kbd>Esc</kbd> Back</button>
       </div>
       <div class="dock-group dock-actions">
-        <button id="btn-csv" class="action-btn" title="Exportar extrato atual para CSV">Baixar CSV</button>
-        <button id="btn-bacen" class="action-btn" title="Sincronizar Dolar PTAX, Euro, SELIC e IPCA do Banco Central">BACEN Sync</button>
-        <button id="btn-reset" class="action-btn danger-btn" title="Restaurar dados de demonstracao originais">Reset Demo</button>
+        <button id="btn-csv" class="action-btn" title="Export current statement to CSV">Download CSV</button>
+        <button id="btn-bacen" class="action-btn" title="Sync USD PTAX, EUR, SELIC, and IPCA from Central Bank of Brazil">BACEN Sync</button>
+        <button id="btn-reset" class="action-btn danger-btn" title="Restore original demo data">Reset Demo</button>
       </div>
     </footer>
   </div>

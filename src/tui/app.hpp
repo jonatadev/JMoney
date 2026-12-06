@@ -10,26 +10,26 @@ namespace jmoney::tui {
 
 enum class ViewMode : uint8_t {
     SplashSisbacen = 0, // Boot Screen CRT: 3D Logo + Baud Rate Handshake + Quick Menu
-    MainLedger = 1,     // Image 1: ULTRA-LEDGER Professional v2.10.04 (Livro-Razao & Extrato por Data)
-    SisbacenForm = 2,   // Image 4 & BCB URL: TRANSACAO PCAM240/260 & PESP580 (Depositos, Movimentacoes e Cadastro)
-    TelemetryCrt = 3    // Image 3: DATA USAGE / SYSTEM STATUS / NETWORK ACTIVITY Analytics CRT (3 Abas)
+    MainLedger = 1,     // Image 1: ULTRA-LEDGER Professional v2.10.04 (General Ledger & Statement by Date)
+    SisbacenForm = 2,   // Image 4 & BCB URL: PCAM240/260 & PESP580 Transaction (Deposits, Transfers & Registration)
+    TelemetryCrt = 3    // Image 3: DATA USAGE / SYSTEM STATUS / NETWORK ACTIVITY Analytics CRT (3 Tabs)
 };
 
 enum class ModalType : uint8_t {
     None = 0,
-    HelpOverlay,        // [F1] Pop-up de Ajuda Contextual (especifico para a tela ativa)
-    QuickEntryModal,    // [F3] Modal Flutuante de Lancamento Rapido (Prompt CLI + Formulario Compacto + Saldo em Tempo Real)
-    DateFilterModal,    // [F5] Filtro Avancado por Periodo, Centro de Custo/Grupo e Texto
-    AccountPickerModal, // [F6] Selecao dinamica de Conta Analitica, Sintetica ou Razao Consolidado
-    SecurityAlertModal, // [F9] ou violacao de Partidas Dobradas / Auditoria (Image 2 Cyber-Amber)
-    EntryDetailModal    // [ENTER] Inspecao detalhada do lancamento + Opcao de Estorno
+    HelpOverlay,        // [F1] Context-Sensitive Help Overlay
+    QuickEntryModal,    // [F3] Quick-Entry Floating Modal (CLI Prompt + Compact Form + Live Balance)
+    DateFilterModal,    // [F5] Advanced Filter by Date Range, Cost Center/Group, and Search Text
+    AccountPickerModal, // [F6] Dynamic Picker for Analytical, Synthetic, or Consolidated Ledger
+    SecurityAlertModal, // [F9] or Double-Entry / Audit Violation (Image 2 Cyber-Amber)
+    EntryDetailModal    // [ENTER] Detailed Entry Audit Inspection + Reversal Option
 };
 
 enum class FormSubMode : uint8_t {
-    DepositCredit = 0,  // DEP100 / PCAM240 Tipo 2 (Ingresso / Deposito / Credito C/C)
-    WithdrawalDebit = 1,// DEB200 / PCAM240 Tipo 1 (Saque / Debito / Conversao RDE-ROF)
-    TransferTir = 2,    // TRF300 / TIR entre Contas Correntes
-    NewClientAccount = 3// PESP580 / 11.01 Confeccao de Cadastro para Inicio de Relacionamento
+    DepositCredit = 0,  // DEP100 / PCAM240 Type 2 (Inflow / Deposit / Account Credit)
+    WithdrawalDebit = 1,// DEB200 / PCAM240 Type 1 (Withdrawal / Debit / RDE-ROF Conversion)
+    TransferTir = 2,    // TRF300 / TIR between Checking Accounts
+    NewClientAccount = 3// PESP580 / 11.01 Client Account Registration for Relationship Onboarding
 };
 
 class JMoneyApp {
@@ -112,7 +112,7 @@ private:
     int top_menu_index_ = 0; // FILE EDIT VIEW REPORTS TOOLS UTILITIES HELP
 
     // Status message bar
-    std::string status_banner_ = "BEM-VINDO AO BANCO JMONEY! USE SETAS [CIMA/BAIXO] OU TECLAS [1..5] E [ENTER] PARA INICIAR.";
+    std::string status_banner_ = "WELCOME TO JMONEY BANK! USE [UP/DOWN] ARROWS OR KEYS [1..5] AND [ENTER] TO START.";
     bool status_is_error_ = false;
 
     // Splash / Boot Screen state
@@ -120,14 +120,14 @@ private:
     std::string splash_operador_ = "ANFRI";
 
     // [F3] Quick-Entry Floating Modal State
-    int quick_field_idx_ = 0; // 0=Prompt Rapido, 1=Tipo(DEB/CRED), 2=Conta, 3=Valor, 4=Centro Custo, 5=Historico
+    int quick_field_idx_ = 0; // 0=Quick Prompt, 1=Type(DEB/CRED), 2=Account, 3=Amount, 4=Cost Center, 5=Description
     std::string quick_prompt_line_;
     std::string quick_type_ = "CRED";
     std::string quick_account_ = "1042-0";
     std::string quick_amount_;
     std::string quick_group_ = "01";
-    std::string quick_desc_ = "LANCAMENTO EM CONTA CORRENTE";
-    bool quick_auto_counterpart_ = true; // Gera contrapartida automatica em 0001-X p/ manter Debito == Credito!
+    std::string quick_desc_ = "CHECKING ACCOUNT ENTRY";
+    bool quick_auto_counterpart_ = true; // Auto-generates counterpart in 0001-X to keep Debits == Credits!
 
     // Sisbacen / Ultra-Ledger Full Screen Form fields
     int form_field_idx_ = 0;

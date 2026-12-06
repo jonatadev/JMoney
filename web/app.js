@@ -71,7 +71,7 @@
       try {
         const content = wasm.FS.readFile(LEDGER_VFS_PATH, { encoding: "utf8" });
         localStorage.setItem(STORAGE_KEY, content);
-        storageStatus.textContent = "STORAGE: SALVO";
+        storageStatus.textContent = "STORAGE: SAVED";
       } catch (_) {
         // File might not exist yet
       }
@@ -89,12 +89,12 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved && saved.length > 0) {
         wasm.FS.writeFile(LEDGER_VFS_PATH, saved);
-        storageStatus.textContent = "STORAGE: RESTAURADO";
+        storageStatus.textContent = "STORAGE: RESTORED";
       } else {
-        storageStatus.textContent = "STORAGE: BASE DEMO";
+        storageStatus.textContent = "STORAGE: DEMO DATA";
       }
     } catch (_) {
-      storageStatus.textContent = "STORAGE: MEMORIA";
+      storageStatus.textContent = "STORAGE: MEMORY";
     }
   }
 
@@ -205,7 +205,7 @@
     if (!cSetBacenRates) return;
     btnBacen.disabled = true;
     const prevLabel = btnBacen.textContent;
-    btnBacen.textContent = "Sincronizando...";
+    btnBacen.textContent = "Syncing...";
 
     try {
       const [usd, eur, selic, ipca] = await Promise.all([
@@ -245,7 +245,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "extrato_export.csv";
+    a.download = "statement_export.csv";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -269,7 +269,7 @@
 
     btnReset.addEventListener("click", () => {
       if (!cResetDemo) return;
-      if (!window.confirm("Restaurar a base de demonstracao original? Os lancamentos salvos no navegador serao substituidos.")) {
+      if (!window.confirm("Restore the original demo database? Entries saved in your browser will be replaced.")) {
         if (term) term.focus();
         return;
       }
@@ -360,7 +360,7 @@
 
     if (typeof window.createJMoneyModule !== "function") {
       loadingText.textContent =
-        "ERRO: Modulo jmoney.js / jmoney.wasm nao encontrado. Execute o build com Emscripten ou publique via GitHub Actions.";
+        "ERROR: jmoney.js / jmoney.wasm module not found. Build with Emscripten or deploy via GitHub Actions.";
       return;
     }
 
@@ -392,7 +392,7 @@
       // Non-blocking live BACEN indicator sync on startup
       syncBacenIndicators();
     } catch (err) {
-      loadingText.textContent = "FALHA AO INICIALIZAR WEBASSEMBLY: " + String(err);
+      loadingText.textContent = "FAILED TO INITIALIZE WEBASSEMBLY: " + String(err);
     }
   }
 

@@ -11,70 +11,70 @@
 namespace jmoney::domain {
 
 enum class EntryType : uint8_t {
-    Credit = 1,   // Ingresso / Deposito (Tipo 01 / Credito em C/C)
-    Debit = 2,    // Saque / Debito / Remessa (Tipo 02 / Debito em C/C)
-    Transfer = 3, // Transferencia Interna / TIR (Grupo 46)
-    Fee = 4       // Tarifa Bancaria (PESP580)
+    Credit = 1,   // Inflow / Deposit (Type 01 / Account Credit)
+    Debit = 2,    // Withdrawal / Debit / Remittance (Type 02 / Account Debit)
+    Transfer = 3, // Internal Transfer / TIR (Group 46)
+    Fee = 4       // Banking Fee (PESP580)
 };
 
 enum class EntryStatus : uint8_t {
-    Unposted = 0, // Lote aberto / Em homologacao
-    Posted = 1    // Efetivado no Livro-Razao (Immutable)
+    Unposted = 0, // Open batch / Pending approval
+    Posted = 1    // Posted to General Ledger (Immutable)
 };
 
 struct ClientAccount {
-    std::string account_number;        // Ex: "1042-0", "2400-8", "0001-X"
-    std::string agency;                // Ex: "0001"
-    std::string name;                  // Nome do titular / Razao Social
-    std::string document;              // CPF / CNPJ / RDE-ROF
-    std::string residence;             // "RESIDENTE (BR)", "DOMICILIADO EXTERIOR (PCAM240)", "CONTA SINTETICA / CAIXA"
-    std::string account_class = "ANALITICA"; // "ANALITICA" (Cliente) ou "SINTETICA" (Tesouraria/Caixa/Contrapartida)
-    int64_t opening_balance_cents = 0; // Saldo de abertura em centavos (ex: 125 = R$ 1,25)
+    std::string account_number;        // E.g.: "1042-0", "2400-8", "0001-X"
+    std::string agency;                // E.g.: "0001"
+    std::string name;                  // Account holder / Legal entity name
+    std::string document;              // Tax ID / CPF / CNPJ / RDE-ROF
+    std::string residence;             // "RESIDENT (BR)", "NON-RESIDENT FOREIGN (PCAM240)", "SYNTHETIC ACCOUNT (TREASURY)"
+    std::string account_class = "ANALYTICAL"; // "ANALYTICAL" (Client) or "SYNTHETIC" (Treasury/Cash/Counterpart)
+    int64_t opening_balance_cents = 0; // Opening balance in cents (e.g.: 125 = R$ 1.25)
     std::string created_date;          // YYYY-MM-DD
     bool active = true;
 };
 
 struct LedgerEntry {
-    int64_t id = 0;                  // ID# sequencial (ex: 1042, 1043...)
+    int64_t id = 0;                  // Sequential ID# (e.g.: 1042, 1043...)
     std::string date;                // YYYY-MM-DD
     std::string time;                // HH:MM:SS
-    std::string account_number;      // Conta do cliente / analitica ou sintetica
-    std::string counterpart_account; // Conta contrapartida (para transferencias / partidas dobradas)
-    std::string transaction_code;    // Ex: "DEP100", "DEB200", "PCAM240", "PCAM260", "PESP580"
-    std::string group_code;          // Centro de Custo / Grupo BACEN: "01" (Caixa), "46" (TIR / Cambio), "11" (Tarifa)
-    std::string description;         // Historico do lancamento
-    int64_t debit_cents = 0;         // Valor a debito em centavos
-    int64_t credit_cents = 0;        // Valor a credito em centavos
-    int64_t linked_entry_id = 0;     // Vinculacao de lancamento (ex: PCAM240 tipo 1 vinculado ao tipo 2)
+    std::string account_number;      // Client / analytical or synthetic account
+    std::string counterpart_account; // Counterpart account (for transfers / double-entry)
+    std::string transaction_code;    // E.g.: "DEP100", "DEB200", "PCAM240", "PCAM260", "PESP580"
+    std::string group_code;          // Cost Center / BACEN Group: "01" (Cash), "46" (TIR / FX), "11" (Fee)
+    std::string description;         // Entry description / memo
+    int64_t debit_cents = 0;         // Debit amount in cents
+    int64_t credit_cents = 0;        // Credit amount in cents
+    int64_t linked_entry_id = 0;     // Linked entry ID (e.g.: PCAM240 type 1 linked to type 2)
     EntryType type = EntryType::Credit;
     EntryStatus status = EntryStatus::Unposted;
 };
 
 struct StatementFilter {
-    std::string account_number; // Vazio = todas as contas, "@SINTETICA", "@ANALITICA", ou C/C especifica
-    std::string start_date;     // YYYY-MM-DD ou vazio
-    std::string end_date;       // YYYY-MM-DD ou vazio
-    std::string group_filter;   // Centro de custo / Grupo BACEN ("01", "46", "11" ou vazio = todos)
-    std::string search_query;   // Filtro por descricao/codigo/ID
+    std::string account_number; // Empty = all accounts, "@SYNTHETIC", "@ANALYTICAL", or specific account
+    std::string start_date;     // YYYY-MM-DD or empty
+    std::string end_date;       // YYYY-MM-DD or empty
+    std::string group_filter;   // Cost Center / BACEN Group ("01", "46", "11" or empty = all)
+    std::string search_query;   // Filter by description/code/ID
     bool posted_only = false;
 };
 
 struct StatementSummary {
-    int64_t opening_balance_cents = 0;  // Saldo anterior a start_date
-    int64_t total_debits_cents = 0;     // Soma de debitos no periodo filtrado
-    int64_t total_credits_cents = 0;    // Soma de creditos no periodo filtrado
-    int64_t net_diff_cents = 0;         // Creditos - Debitos no periodo
-    int64_t closing_balance_cents = 0;  // Saldo final
-    int64_t unposted_debits_cents = 0;  // Soma de debitos em lote (UNPOSTED)
-    int64_t unposted_credits_cents = 0; // Soma de creditos em lote (UNPOSTED)
-    int64_t unposted_diff_cents = 0;    // Diferenca do lote aberto (Creditos - Debitos UNPOSTED)
+    int64_t opening_balance_cents = 0;  // Balance prior to start_date
+    int64_t total_debits_cents = 0;     // Sum of debits in filtered period
+    int64_t total_credits_cents = 0;    // Sum of credits in filtered period
+    int64_t net_diff_cents = 0;         // Credits - Debits in period
+    int64_t closing_balance_cents = 0;  // Closing balance
+    int64_t unposted_debits_cents = 0;  // Sum of debits in open batch (UNPOSTED)
+    int64_t unposted_credits_cents = 0; // Sum of credits in open batch (UNPOSTED)
+    int64_t unposted_diff_cents = 0;    // Open batch discrepancy (Credits - Debits UNPOSTED)
     size_t total_entries = 0;
     size_t unposted_entries = 0;
 };
 
 struct StatementRow {
     LedgerEntry entry;
-    int64_t running_balance_cents = 0; // Saldo progressivo apos o lancamento
+    int64_t running_balance_cents = 0; // Progressive running balance after entry
 };
 
 struct BatchBalanceAudit {
@@ -87,13 +87,13 @@ struct BatchBalanceAudit {
 
 struct BacenIndicators {
     bool live_synced = false;
-    double usd_ptax = 5.00;         // Serie SGS 1 (Dolar PTAX Venda)
+    double usd_ptax = 5.00;         // SGS Series 1 (USD PTAX Sell)
     std::string usd_date = "--/--/----";
-    double eur_ptax = 5.45;         // Serie SGS 21619 (Euro PTAX Venda)
+    double eur_ptax = 5.45;         // SGS Series 21619 (EUR PTAX Sell)
     std::string eur_date = "--/--/----";
-    double selic_meta_aa = 10.75;   // Serie SGS 432 (Meta SELIC % a.a.)
+    double selic_meta_aa = 10.75;   // SGS Series 432 (SELIC Target % p.a.)
     std::string selic_date = "--/--/----";
-    double ipca_mensal = 0.42;      // Serie SGS 433 (IPCA % mensal)
+    double ipca_mensal = 0.42;      // SGS Series 433 (IPCA % monthly)
     std::string ipca_date = "--/--/----";
     std::string last_sync_time = "OFFLINE (LOCAL DEFAULT)";
 };
@@ -103,18 +103,18 @@ public:
     explicit LedgerEngine(std::filesystem::path data_path = std::filesystem::path("data") / "jmoney_ledger.dat");
 
     bool load();
-    bool save() const; // Salva sincrona + instantaneamente em formato texto + binario atomico (main.dat)
+    bool save() const; // Saves synchronously in text + atomic binary format (main.dat)
     bool save_binary_snapshot(const std::filesystem::path& bin_path) const;
     bool export_csv(const StatementFilter& filter, const std::filesystem::path& csv_path, std::string& out_error) const;
     void seed_demo_data();
 
-    // Clientes / Contas
+    // Clients / Accounts
     const std::vector<ClientAccount>& accounts() const noexcept { return accounts_; }
     std::optional<ClientAccount> find_account(std::string_view account_number) const;
     std::optional<ClientAccount> find_account_fuzzy(std::string_view prefix_or_number) const;
     bool upsert_account(const ClientAccount& account, std::string& out_error);
 
-    // Movimentacoes e Lancamentos no Livro-Razao
+    // Transactions and General Ledger Entries
     const std::vector<LedgerEntry>& entries() const noexcept { return entries_; }
 
     bool record_deposit(
@@ -154,7 +154,7 @@ public:
         int64_t* out_credit_id = nullptr
     );
 
-    // Quick-Entry command parser (`DEB 1042 1200.00 "Aluguel"`, `CRED 1042-0 850.00 " Servicos"`, `TRF 1042 3010 500.00 "Pix"`)
+    // Quick-Entry command parser (`DEB 1042 1200.00 "Office Rent"`, `CRED 1042-0 850.00 "Services"`, `TRF 1042 3010 500.00 "Wire"`)
     bool execute_quick_entry_command(
         std::string_view command_line,
         std::string_view default_account,
@@ -164,17 +164,17 @@ public:
 
     bool delete_unposted_entry(int64_t entry_id, std::string& out_error);
 
-    // Auditoria e Efetivacao Estrita de Partidas Dobradas (Debito == Credito)
+    // Strict Double-Entry Audit and Posting (Debits == Credits)
     BatchBalanceAudit audit_unposted_batch(std::string_view account_filter = "") const;
     bool post_all_unposted_strict(std::string_view account_filter, size_t& out_posted_count, std::string& out_error);
     bool create_balancing_counterpart_entry(std::string_view account_filter, std::string& out_message, int64_t* out_id = nullptr);
 
     bool reverse_posted_entry(int64_t entry_id, std::string_view reversal_date, std::string& out_error);
 
-    // Consulta de Extrato por Data, Centro de Custo e Livro-Razao
+    // Statement Query by Date Range, Cost Center and General Ledger
     std::pair<std::vector<StatementRow>, StatementSummary> query_statement(const StatementFilter& filter) const;
 
-    // Utilitarios de formatacao e parsing monetario / datas
+    // Currency / date formatting and parsing utilities
     static void set_br_number_format(bool use_br) noexcept;
     static bool is_br_number_format() noexcept;
     static void set_display_usd_mode(bool use_usd, double ptax_rate = 5.00) noexcept;
@@ -184,9 +184,9 @@ public:
     static std::string format_currency(int64_t cents, bool include_symbol = false);
     static std::string format_signed_currency(int64_t cents, bool include_symbol = true);
     static std::optional<int64_t> parse_amount_input(std::string_view raw);
-    static std::optional<std::string> normalize_date(std::string_view raw); // Aceita YYYY-MM-DD ou DD/MM/YYYY ou DDMMYYYY
+    static std::optional<std::string> normalize_date(std::string_view raw); // Accepts YYYY-MM-DD or DD/MM/YYYY or DDMMYYYY
     static std::string format_date_br(std::string_view iso_date);           // YYYY-MM-DD -> DD/MM/YYYY
-    static std::string format_date_retro(std::string_view iso_date);        // YYYY-MM-DD -> MM/DD/YY (estilo ULTRA-LEDGER)
+    static std::string format_date_retro(std::string_view iso_date);        // YYYY-MM-DD -> DD/MM/YY (ULTRA-LEDGER style)
     static std::string current_iso_date();
     static std::string current_time_str();
 
@@ -195,7 +195,7 @@ public:
     int64_t next_entry_id() const noexcept { return next_id_; }
     uint32_t last_crc32() const noexcept { return last_crc32_; }
 
-    // Integracao API REST Banco Central do Brasil (SGS / PTAX Dados Abertos)
+    // Central Bank of Brazil REST API Integration (BACEN SGS / PTAX Open Data)
     bool fetch_bacen_live_indicators(std::string& out_status_message);
     void apply_bacen_indicators(const BacenIndicators& indicators) noexcept;
     const BacenIndicators& bacen_indicators() const noexcept { return bacen_indicators_; }
