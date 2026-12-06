@@ -1,0 +1,107 @@
+name: Release Binaries (Windows & Linux)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag name (e.g., v2.10.04)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux x64
+            generator: Unix Makefiles
+            artifact_name: release-linux-x64
+          - os: windows-latest
+            name: Windows x64 (MinGW)
+            generator: MinGW Makefiles
+            artifact_name: release-windows-x64
+
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Release)
+        run: cmake -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_TESTS=ON
+
+      - name: Build JMoney and Tests
+        run: cmake --build build --parallel
+
+      - name: Run CTest Release Gate
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package Linux release assets
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p release-out staging/jmoney-linux-x64
+          cp build/jmoney release-out/jmoney-linux-x64
+          cp build/jmoney LICENSE README.md staging/jmoney-linux-x64/
+          tar -czf release-out/jmoney-linux-x64.tar.gz -C staging jmoney-linux-x64
+
+      - name: Package Windows release assets
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-out, staging\jmoney-windows-x64 | Out-Null
+          Copy-Item build\jmoney.exe release-out\jmoney-windows-x64.exe
+          Copy-Item build\jmoney.exe, run_jmoney.bat, LICENSE, README.md staging\jmoney-windows-x64\
+          Compress-Archive -Path staging\jmoney-windows-x64\* -DestinationPath release-out\jmoney-windows-x64.zip -Force
+
+      - name: Upload release build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: release-out/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        shell: bash
+        working-directory: artifacts
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" artifacts/* --clobber
+          else
+            gh release create "$RELEASE_TAG" artifacts/* \
+              --title "JMoney $RELEASE_TAG" \
+              --generate-notes
+          fi
