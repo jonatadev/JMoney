@@ -132,9 +132,15 @@ void JMoneyApp::render_main_ledger(ScreenBuffer& buf, const ThemePalette& pal) {
             buf.put_text(col_date, y, domain::LedgerEngine::format_date_br(e.date), row_base);
             buf.put_text(col_tx, y, e.transaction_code.substr(0, 5) + "/" + e.group_code.substr(0, 2), row_base);
 
-            std::string desc_text = e.description;
+            std::string desc_text;
             if (filter_.account_number.empty()) {
-                desc_text = "[" + e.account_number + "] " + desc_text;
+                desc_text.reserve(e.account_number.size() + 3 + e.description.size());
+                desc_text.push_back('[');
+                desc_text.append(e.account_number);
+                desc_text.append("] ");
+                desc_text.append(e.description);
+            } else {
+                desc_text = e.description;
             }
             buf.put_text(col_desc, y, desc_text, row_base, desc_max_w);
 

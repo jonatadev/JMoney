@@ -155,6 +155,7 @@ public:
     void apply_scanlines(const Rgb& primary_bg, const Rgb& scanline_bg, int sweep_row);
 
     std::string render_ansi() const;
+    std::string_view render_ansi_diff_view();
     std::string render_ansi_diff();
 
 private:
@@ -162,6 +163,7 @@ private:
     int height_;
     std::vector<Cell> cells_;
     std::vector<Cell> prev_cells_;
+    std::string diff_scratch_;
 };
 
 class Terminal {

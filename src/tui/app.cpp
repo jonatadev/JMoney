@@ -212,7 +212,7 @@ void JMoneyApp::run() {
         }
 
         render_to_buffer(buf);
-        std::string delta = buf.render_ansi_diff();
+        std::string_view delta = buf.render_ansi_diff_view();
         if (!delta.empty()) {
             term.flush_frame(delta);
         }
@@ -1110,6 +1110,8 @@ void JMoneyApp::handle_ledger_key(const KeyEvent& ev) {
             }
             case 6: // HELP
                 modal_ = ModalType::HelpOverlay;
+                break;
+            default:
                 break;
         }
         return;

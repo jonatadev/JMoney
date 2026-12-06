@@ -56,12 +56,12 @@ size_t utf8_col_length(std::string_view sv) {
 
 ScreenBuffer::ScreenBuffer(int width, int height)
     : width_(std::max(40, width)), height_(std::max(15, height)),
-      cells_(static_cast<size_t>(width_ * height_)) {}
+      cells_(static_cast<size_t>(width_) * static_cast<size_t>(height_)) {}
 
 void ScreenBuffer::resize(int width, int height) {
     width_ = std::max(40, width);
     height_ = std::max(15, height);
-    cells_.assign(static_cast<size_t>(width_ * height_), Cell{});
+    cells_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_), Cell{});
     prev_cells_.clear();
 }
 
@@ -73,7 +73,7 @@ void ScreenBuffer::clear(const Style& default_style) {
 
 void ScreenBuffer::put_glyph(int x, int y, std::string_view utf8_glyph, const Style& style) {
     if (x < 0 || x >= width_ || y < 0 || y >= height_) return;
-    auto& cell = cells_[static_cast<size_t>(y * width_ + x)];
+    auto& cell = cells_[static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x)];
     cell.glyph.assign(utf8_glyph);
     cell.style = style;
 }
@@ -210,7 +210,7 @@ void ScreenBuffer::apply_scanlines(const Rgb& primary_bg, const Rgb& scanline_bg
         if (!is_scan && !is_sweep) continue;
 
         for (int x = 0; x < width_; ++x) {
-            auto& cell = cells_[static_cast<size_t>(y * width_ + x)];
+            auto& cell = cells_[static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x)];
             if (cell.style.bg == primary_bg) {
                 if (is_sweep) {
                     cell.style.bg = Rgb{
@@ -228,7 +228,7 @@ void ScreenBuffer::apply_scanlines(const Rgb& primary_bg, const Rgb& scanline_bg
 
 std::string ScreenBuffer::render_ansi() const {
     std::string out;
-    out.reserve(static_cast<size_t>(width_ * height_ * 12));
+    out.reserve(static_cast<size_t>(width_) * static_cast<size_t>(height_) * 12);
     // Re-assert window title + icon via OSC 0 on full render
     out.append("\x1b]0;\xF0\x9F\x8F\xA6 JMONEY // JMONEY BANK S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]\x07");
     out.append("\x1b[H"); // Cursor home (top-left)
@@ -238,7 +238,7 @@ std::string ScreenBuffer::render_ansi() const {
 
     for (int y = 0; y < height_; ++y) {
         for (int x = 0; x < width_; ++x) {
-            const auto& cell = cells_[static_cast<size_t>(y * width_ + x)];
+            const auto& cell = cells_[static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x)];
             if (first || !(cell.style == current_style)) {
                 current_style = cell.style;
                 first = false;
@@ -262,13 +262,14 @@ std::string ScreenBuffer::render_ansi() const {
     return out;
 }
 
-std::string ScreenBuffer::render_ansi_diff() {
+std::string_view ScreenBuffer::render_ansi_diff_view() {
     if (prev_cells_.size() != cells_.size()) {
         prev_cells_ = cells_;
-        return render_ansi();
+        diff_scratch_ = render_ansi();
+        return diff_scratch_;
     }
 
-    std::string out;
+    diff_scratch_.clear();
 
     Style current_style{};
     bool style_valid = false;
@@ -277,20 +278,20 @@ std::string ScreenBuffer::render_ansi_diff() {
 
     for (int y = 0; y < height_; ++y) {
         for (int x = 0; x < width_; ++x) {
-            size_t idx = static_cast<size_t>(y * width_ + x);
+            size_t idx = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
             const auto& cell = cells_[idx];
             if (cell == prev_cells_[idx]) {
                 continue;
             }
-            if (out.empty()) {
-                out.reserve(1024); // Lazy reserve: zero heap allocations on unchanged frames
+            if (diff_scratch_.capacity() < 1024) {
+                diff_scratch_.reserve(1024);
             }
             prev_cells_[idx] = cell;
 
             if (cur_y != y || cur_x != x) {
                 char pos_buf[32];
                 std::snprintf(pos_buf, sizeof(pos_buf), "\x1b[%d;%dH", y + 1, x + 1);
-                out.append(pos_buf);
+                diff_scratch_.append(pos_buf);
                 cur_y = y;
                 cur_x = x;
             }
@@ -306,18 +307,22 @@ std::string ScreenBuffer::render_ansi_diff() {
                     current_style.fg.r, current_style.fg.g, current_style.fg.b,
                     current_style.bg.r, current_style.bg.g, current_style.bg.b
                 );
-                out.append(st_buf);
+                diff_scratch_.append(st_buf);
             }
 
-            out.append(cell.glyph.view());
+            diff_scratch_.append(cell.glyph.view());
             cur_x++;
         }
     }
 
-    if (!out.empty()) {
-        out.append("\x1b[0m");
+    if (!diff_scratch_.empty()) {
+        diff_scratch_.append("\x1b[0m");
     }
-    return out;
+    return diff_scratch_;
+}
+
+std::string ScreenBuffer::render_ansi_diff() {
+    return std::string(render_ansi_diff_view());
 }
 
 const ThemePalette& Terminal::get_palette(ThemeId id) {

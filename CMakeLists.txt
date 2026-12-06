@@ -4,6 +4,9 @@ project(JMoney VERSION 2.11.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(JMONEY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 set(JMONEY_CORE_SOURCES
     src/domain/ledger.cpp
@@ -46,11 +49,20 @@ if(EMSCRIPTEN)
 else()
     if(MINGW)
         add_compile_options(-Wall -Wextra -Wpedantic -O2)
+        if(JMONEY_WARNINGS_AS_ERRORS)
+            add_compile_options(-Werror)
+        endif()
         add_link_options(-static -static-libgcc -static-libstdc++)
     elseif(MSVC)
         add_compile_options(/W4 /utf-8 /O2)
+        if(JMONEY_WARNINGS_AS_ERRORS)
+            add_compile_options(/WX)
+        endif()
     elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         add_compile_options(-Wall -Wextra -Wpedantic -O2)
+        if(JMONEY_WARNINGS_AS_ERRORS)
+            add_compile_options(-Werror)
+        endif()
     endif()
 
     set(JMONEY_SOURCES
@@ -84,6 +96,11 @@ else()
 
         target_include_directories(jmoney_tests PRIVATE src)
         target_include_directories(jmoney_tests SYSTEM PRIVATE tests/third_party)
+
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            # doctest v2.4.11 includes <ciso646>, which emits a libstdc++ 15 #warning under C++23 -Werror
+            target_compile_options(jmoney_tests PRIVATE "-Wno-error=#warnings")
+        endif()
 
         if(WIN32)
             target_link_libraries(jmoney_tests PRIVATE winhttp)

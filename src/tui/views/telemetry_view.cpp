@@ -120,13 +120,13 @@ void JMoneyApp::render_telemetry_tab_oscilloscope(ScreenBuffer& buf, const Theme
 
     int64_t max_daily = 10000;
     for (int i = 0; i < num_b; ++i) {
-        const auto& b = buckets[static_cast<size_t>(b_start + i)];
+        const auto& b = buckets[static_cast<size_t>(b_start) + static_cast<size_t>(i)];
         max_daily = std::max({max_daily, b.cred, b.deb});
     }
 
     int pitch = std::max(5, (chart_w - 3) / std::max(1, num_b));
     for (int i = 0; i < num_b; ++i) {
-        const auto& b = buckets[static_cast<size_t>(b_start + i)];
+        const auto& b = buckets[static_cast<size_t>(b_start) + static_cast<size_t>(i)];
         int bx = chart_x + 2 + i * pitch;
         if (bx + 3 >= chart_x + chart_w) break;
 
@@ -409,15 +409,11 @@ void JMoneyApp::render_telemetry_tab_bacen_audit(ScreenBuffer& buf, const ThemeP
     // Compute BACEN Group Breakdown (01, 46, 11), PCAM240 Linkage & Double-Entry Checksum
     int64_t vol_grp01 = 0, vol_grp46 = 0, vol_grp11 = 0;
     int64_t trf_debits = 0, trf_credits = 0;
-    size_t tir_tipo2_remessas = 0;
-    size_t tir_tipo1_vinculados = 0;
 
     for (const auto& e : engine_.entries()) {
         int64_t v = e.credit_cents + e.debit_cents;
         if (e.group_code == "46") {
             vol_grp46 += v;
-            if (e.credit_cents > 0) ++tir_tipo2_remessas;
-            if (e.debit_cents > 0 && e.linked_entry_id > 0) ++tir_tipo1_vinculados;
         } else if (e.group_code == "11") {
             vol_grp11 += v;
         } else {

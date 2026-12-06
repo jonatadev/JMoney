@@ -108,16 +108,16 @@ int main() {
     auto prime = buf.render_ansi_diff();
     doNotOptimizeAway(prime);
 
-    bench.minEpochIterations(200).run("ScreenBuffer::render_ansi_diff (0 dirty cells)", [&] {
-        auto delta = buf.render_ansi_diff();
+    bench.minEpochIterations(200).run("ScreenBuffer::render_ansi_diff_view (0 dirty cells)", [&] {
+        auto delta = buf.render_ansi_diff_view();
         doNotOptimizeAway(delta);
     });
 
     Style bright{Rgb{140, 255, 175}, Rgb{4, 14, 6}, true};
     int toggle = 0;
-    bench.minEpochIterations(200).run("ScreenBuffer::render_ansi_diff (1 dirty cell)", [&] {
+    bench.minEpochIterations(200).run("ScreenBuffer::render_ansi_diff_view (1 dirty cell)", [&] {
         buf.put_glyph(10, 5, (toggle++ & 1) ? "A" : "B", bright);
-        auto delta = buf.render_ansi_diff();
+        auto delta = buf.render_ansi_diff_view();
         doNotOptimizeAway(delta);
     });
 
