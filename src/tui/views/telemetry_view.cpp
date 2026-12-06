@@ -63,7 +63,7 @@ void JMoneyApp::render_telemetry_crt(ScreenBuffer& buf, const ThemePalette& pal)
         "[1..3/TAB] TAB  [B/CTRL+R] SYNC BACEN API  [F5] FILTER DATE  [F6] ACCTS  [F8] THEME  [F10/ESC] LEDGER",
         bright_st, w - 4);
 
-    if (!command_bar_active_) {
+    if (!cmd_bar_.active) {
         buf.put_text(2, h - 2, "=> " + status_banner_, status_is_error_ ? deb_st : accent_st, w - 4);
     }
     render_sisbacen_status_line(buf, pal, "CRT-MON");

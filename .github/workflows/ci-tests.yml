@@ -110,15 +110,5 @@ jobs:
 
       - name: Run clang-tidy on src/
         run: |
-          clang-tidy -p build-tidy \
-            src/main.cpp \
-            src/domain/ledger.cpp \
-            src/domain/persistence.cpp \
-            src/domain/bacen_client.cpp \
-            src/tui/terminal.cpp \
-            src/tui/app.cpp \
-            src/tui/views/splash_view.cpp \
-            src/tui/views/ledger_view.cpp \
-            src/tui/views/sisbacen_form_view.cpp \
-            src/tui/views/telemetry_view.cpp \
-            src/tui/views/modals.cpp
+          mapfile -t SRC_FILES < <(find src -name '*.cpp' ! -name 'web_main.cpp' | sort)
+          clang-tidy -p build-tidy "${SRC_FILES[@]}"
