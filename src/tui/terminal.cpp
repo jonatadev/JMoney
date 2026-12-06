@@ -497,6 +497,10 @@ std::pair<int, int> Terminal::get_size() const {
     return {104, 32};
 }
 
+bool Terminal::consume_resize_event() const noexcept {
+    return false;
+}
+
 KeyEvent Terminal::read_key(int timeout_ms) const {
     HANDLE hIn = GetStdHandle(STD_INPUT_HANDLE);
     if (timeout_ms > 0 && hIn != INVALID_HANDLE_VALUE) {
@@ -589,6 +593,7 @@ KeyEvent Terminal::read_key(int timeout_ms) const {
 void Terminal::init_os_terminal() {}
 void Terminal::restore_os_terminal() {}
 std::pair<int, int> Terminal::get_size() const { return {104, 32}; }
+bool Terminal::consume_resize_event() const noexcept { return false; }
 KeyEvent Terminal::read_key(int /*timeout_ms*/) const { return KeyEvent{}; }
 void Terminal::set_window_title(std::string_view /*title*/) {}
 #else
@@ -645,6 +650,14 @@ std::pair<int, int> Terminal::get_size() const {
         return {ws.ws_col, ws.ws_row};
     }
     return {104, 32};
+}
+
+bool Terminal::consume_resize_event() const noexcept {
+    if (g_winch_received) {
+        g_winch_received = 0;
+        return true;
+    }
+    return false;
 }
 
 namespace {

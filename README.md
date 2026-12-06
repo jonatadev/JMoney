@@ -257,12 +257,22 @@ JMoney/
     ├── web_main.cpp           # Emscripten / WebAssembly exported C bridge
     ├── domain/
     │   ├── ledger.hpp         # Domain models (ClientAccount, LedgerEntry, LedgerEngine)
-    │   └── ledger.cpp         # Accounting rules, double-entry, persistence, CRC32, BACEN API
+    │   ├── ledger_internal.hpp# Internal string/parsing helpers (std::from_chars, views)
+    │   ├── ledger.cpp         # Core accounting rules, double-entry, PCAM240 & queries
+    │   ├── persistence.cpp    # Atomic binary CRC32 snapshots (main.dat), journal & CSV
+    │   └── bacen_client.cpp   # Parallel HTTPS client (WinHTTP / curl) for BACEN SGS/PTAX
     └── tui/
-        ├── terminal.hpp       # Screen abstraction (ScreenBuffer, Cell, Style, KeyEvent, ThemePalette)
-        ├── terminal.cpp       # Cross-platform driver (Win32 Console API / POSIX termios + ANSI)
+        ├── terminal.hpp       # Screen abstraction (ScreenBuffer, POD Cell, Style, KeyEvent)
+        ├── terminal.cpp       # Cross-platform driver (Win32 Console / POSIX termios + SIGWINCH)
         ├── app.hpp            # TUI application state, modals, and view controllers
-        └── app.cpp            # Renderers for all 4 views, CRT charts, and event handling
+        ├── view_helpers.hpp   # Shared TUI string padding/formatting helpers
+        ├── app.cpp            # Main loop, keyboard dispatch, command bar & async BACEN sync
+        └── views/
+            ├── splash_view.cpp        # Boot Screen CRT & Vault Diagnostics renderer
+            ├── ledger_view.cpp        # General Ledger & Statement table renderer
+            ├── sisbacen_form_view.cpp # IBM 3270 / SISBACEN PCAM240 & PESP580 form renderer
+            ├── telemetry_view.cpp     # 3-tab CRT Oscilloscope, Liquidity & BACEN Audit charts
+            └── modals.cpp             # Interactive modal overlays (Help, Filter, Quick-Entry, Alert)
 ```
 
 ### System Layers
