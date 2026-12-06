@@ -97,6 +97,11 @@ else()
         target_include_directories(jmoney_tests PRIVATE src)
         target_include_directories(jmoney_tests SYSTEM PRIVATE tests/third_party)
 
+        if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            # doctest v2.4.11 includes <ciso646>, which emits a libstdc++ 15 #warning under C++23 -Werror
+            target_compile_options(jmoney_tests PRIVATE "-Wno-error=#warnings")
+        endif()
+
         if(WIN32)
             target_link_libraries(jmoney_tests PRIVATE winhttp)
         endif()

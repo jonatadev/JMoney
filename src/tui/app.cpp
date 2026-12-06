@@ -1111,6 +1111,8 @@ void JMoneyApp::handle_ledger_key(const KeyEvent& ev) {
             case 6: // HELP
                 modal_ = ModalType::HelpOverlay;
                 break;
+            default:
+                break;
         }
         return;
     }
