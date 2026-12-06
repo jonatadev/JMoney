@@ -154,6 +154,51 @@ To validate the accounting engine, file persistence, CSV export, BACEN REST API 
 
 ## 4. Architecture & Project Structure
 
+### Component Architecture (C4 Model — Level 3)
+
+```mermaid
+flowchart TD
+    USER(["User [Person]"])
+
+    subgraph TARGETS["Delivery Targets"]
+        NATIVE["Native Terminal [Win32 / POSIX] - src/main.cpp"]
+        WASM["Web Browser [xterm.js + Emscripten WASM] - web/app.js + src/web_main.cpp"]
+    end
+
+    subgraph CORE["Shared C++23 Core [Zero Third-Party Dependencies]"]
+        APP["JMoneyApp [Component] - 4 Views, 6 Modals, Input"]
+        BUF["ScreenBuffer [Component] - ANSI Diff + 4 CRT Themes"]
+        LEDGER["LedgerEngine [Component] - Double-Entry, PCAM240, CRC32"]
+    end
+
+    STORAGE[("Persistence [External] - main.dat / localStorage")]
+    BACEN[("BACEN REST API [External] - api.bcb.gov.br SGS/PTAX")]
+
+    USER --> NATIVE
+    USER --> WASM
+
+    NATIVE <--> APP
+    WASM <--> APP
+
+    APP --> BUF
+    APP <--> LEDGER
+    LEDGER <--> STORAGE
+    LEDGER <--> BACEN
+    WASM -. "Async fetch()" .-> BACEN
+
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+    classDef target fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef component fill:#85bbf0,stroke:#5d8fc2,color:#000000
+    classDef external fill:#999999,stroke:#6b6b6b,color:#ffffff
+
+    class USER person
+    class NATIVE,WASM target
+    class APP,BUF,LEDGER component
+    class STORAGE,BACEN external
+```
+
+### Project Structure
+
 ```text
 JMoney/
 ├── CMakeLists.txt             # Cross-platform build configuration (C++23, Windows/Linux/WASM)
