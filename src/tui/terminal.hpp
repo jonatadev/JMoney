@@ -171,6 +171,7 @@ public:
     Terminal& operator=(const Terminal&) = delete;
 
     std::pair<int, int> get_size() const;
+    bool consume_resize_event() const noexcept;
     KeyEvent read_key(int timeout_ms = 50) const;
     void flush_frame(std::string_view ansi_payload) const;
     static void set_window_title(std::string_view title);

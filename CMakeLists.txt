@@ -5,14 +5,25 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+set(JMONEY_CORE_SOURCES
+    src/domain/ledger.cpp
+    src/domain/persistence.cpp
+    src/domain/bacen_client.cpp
+    src/tui/terminal.cpp
+    src/tui/app.cpp
+    src/tui/views/splash_view.cpp
+    src/tui/views/ledger_view.cpp
+    src/tui/views/sisbacen_form_view.cpp
+    src/tui/views/telemetry_view.cpp
+    src/tui/views/modals.cpp
+)
+
 if(EMSCRIPTEN)
     add_compile_options(-Wall -Wextra -Wpedantic -O2)
 
     add_executable(jmoney
         src/web_main.cpp
-        src/domain/ledger.cpp
-        src/tui/terminal.cpp
-        src/tui/app.cpp
+        ${JMONEY_CORE_SOURCES}
     )
 
     target_include_directories(jmoney PRIVATE src)
@@ -44,9 +55,7 @@ else()
 
     set(JMONEY_SOURCES
         src/main.cpp
-        src/domain/ledger.cpp
-        src/tui/terminal.cpp
-        src/tui/app.cpp
+        ${JMONEY_CORE_SOURCES}
     )
 
     if(WIN32)
@@ -70,9 +79,7 @@ else()
             tests/test_main.cpp
             tests/test_ledger_domain.cpp
             tests/test_tui_buffer.cpp
-            src/domain/ledger.cpp
-            src/tui/terminal.cpp
-            src/tui/app.cpp
+            ${JMONEY_CORE_SOURCES}
         )
 
         target_include_directories(jmoney_tests PRIVATE src)
@@ -90,9 +97,7 @@ else()
     if(JMONEY_BUILD_BENCHMARKS)
         add_executable(jmoney_benchmarks
             benchmarks/bench_jmoney.cpp
-            src/domain/ledger.cpp
-            src/tui/terminal.cpp
-            src/tui/app.cpp
+            ${JMONEY_CORE_SOURCES}
         )
 
         target_include_directories(jmoney_benchmarks PRIVATE src)
@@ -103,4 +108,3 @@ else()
         endif()
     endif()
 endif()
-
