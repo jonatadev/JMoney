@@ -110,6 +110,7 @@ public:
 
     // Clients / Accounts
     const std::vector<ClientAccount>& accounts() const noexcept { return accounts_; }
+    const ClientAccount* find_account_ptr(std::string_view account_number) const;
     std::optional<ClientAccount> find_account(std::string_view account_number) const;
     std::optional<ClientAccount> find_account_fuzzy(std::string_view prefix_or_number) const;
     bool upsert_account(const ClientAccount& account, std::string& out_error);
@@ -194,9 +195,11 @@ public:
     std::filesystem::path binary_path() const;
     int64_t next_entry_id() const noexcept { return next_id_; }
     uint32_t last_crc32() const noexcept { return last_crc32_; }
+    uint64_t revision() const noexcept { return revision_; }
 
     // Central Bank of Brazil REST API Integration (BACEN SGS / PTAX Open Data)
     bool fetch_bacen_live_indicators(std::string& out_status_message);
+    static bool fetch_bacen_indicators_detached(BacenIndicators& in_out_indicators, std::string& out_status_message);
     void apply_bacen_indicators(const BacenIndicators& indicators) noexcept;
     const BacenIndicators& bacen_indicators() const noexcept { return bacen_indicators_; }
 
@@ -210,6 +213,7 @@ private:
     std::unordered_map<int64_t, size_t> entry_index_;
     int64_t next_id_ = 1042;
     mutable uint32_t last_crc32_ = 0;
+    uint64_t revision_ = 0;
     BacenIndicators bacen_indicators_{};
 };
 

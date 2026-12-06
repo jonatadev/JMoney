@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 namespace {
 
@@ -336,4 +337,34 @@ TEST_CASE("Binary CRC32 persistence, corruption fallback, and CSV export") {
         std::getline(in, header);
         CHECK(header == "ID,DATE,TIME,ACCOUNT,COUNTERPART,TRANSACTION,COST_GROUP,DESCRIPTION,DEBIT,CREDIT,RUNNING_BALANCE,STATUS");
     }
+}
+
+TEST_CASE("Revision tracking, zero-copy account lookup, and thread-safe currency formatting") {
+    TempLedgerDir tmp;
+    jmoney::domain::LedgerEngine engine(tmp.ledger_path);
+    REQUIRE(engine.load());
+
+    const uint64_t r0 = engine.revision();
+    CHECK(r0 > 0);
+    CHECK(engine.find_account_ptr("1042-0") != nullptr);
+    CHECK(engine.find_account_ptr("NON-EXISTENT") == nullptr);
+
+    std::string err;
+    REQUIRE(engine.record_deposit("1042-0", "2026-03-20", 10000, "REV TEST", "DEP100", "01", 0, err));
+    CHECK(engine.revision() == r0 + 1);
+
+    // Concurrent formatting & display-mode toggling must be race-free (std::atomic)
+    FormatGuard guard;
+    std::jthread writer([](std::stop_token) {
+        for (int i = 0; i < 200; ++i) {
+            jmoney::domain::LedgerEngine::set_br_number_format((i % 2) == 0);
+            jmoney::domain::LedgerEngine::set_display_usd_mode((i % 3) == 0, 5.00 + (i % 5) * 0.1);
+        }
+    });
+    std::jthread reader([](std::stop_token) {
+        for (int i = 0; i < 200; ++i) {
+            std::string s = jmoney::domain::LedgerEngine::format_currency(123456, true);
+            CHECK_FALSE(s.empty());
+        }
+    });
 }

@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace jmoney::tui {
@@ -88,13 +90,43 @@ struct ThemePalette {
     Rgb modal_border;      // Modal border
 };
 
+struct Utf8Glyph {
+    char data[4]{' ', 0, 0, 0};
+    uint8_t len = 1;
+
+    constexpr bool operator==(const Utf8Glyph& o) const noexcept {
+        return len == o.len &&
+               data[0] == o.data[0] &&
+               data[1] == o.data[1] &&
+               data[2] == o.data[2] &&
+               data[3] == o.data[3];
+    }
+
+    void assign(std::string_view sv) noexcept {
+        if (sv.empty()) {
+            data[0] = ' ';
+            data[1] = data[2] = data[3] = 0;
+            len = 1;
+            return;
+        }
+        len = static_cast<uint8_t>(sv.size() > 4 ? 4 : sv.size());
+        data[0] = data[1] = data[2] = data[3] = 0;
+        for (uint8_t i = 0; i < len; ++i) {
+            data[i] = sv[i];
+        }
+    }
+
+    std::string_view view() const noexcept { return {data, len}; }
+};
+
 struct Cell {
-    std::string glyph = " "; // Single UTF-8 character or ASCII char
     Style style{};
-    bool operator==(const Cell& o) const noexcept {
-        return glyph == o.glyph && style == o.style;
+    Utf8Glyph glyph{};
+    constexpr bool operator==(const Cell& o) const noexcept {
+        return style == o.style && glyph == o.glyph;
     }
 };
+static_assert(std::is_trivially_copyable_v<Cell>, "Cell must remain trivially copyable for L1 cache locality");
 
 class ScreenBuffer {
 public:

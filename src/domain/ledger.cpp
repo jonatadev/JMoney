@@ -1,13 +1,18 @@
 #include "domain/ledger.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <fstream>
+#ifndef __EMSCRIPTEN__
+#include <future>
+#endif
 #include <iomanip>
 #include <sstream>
 
@@ -26,9 +31,9 @@ namespace jmoney::domain {
 
 namespace {
 
-bool g_use_br_format = false;
-bool g_display_usd_mode = false;
-double g_ptax_rate = 5.00;
+std::atomic<bool> g_use_br_format{false};
+std::atomic<bool> g_display_usd_mode{false};
+std::atomic<double> g_ptax_rate{5.00};
 
 std::string trim(std::string_view sv) {
     size_t first = 0;
@@ -60,14 +65,27 @@ std::string sanitize_pipe(std::string_view sv) {
     return out;
 }
 
-std::vector<std::string> split_pipe(const std::string& line) {
-    std::vector<std::string> parts;
-    std::stringstream ss(line);
-    std::string item;
-    while (std::getline(ss, item, '|')) {
-        parts.push_back(item);
+std::vector<std::string_view> split_pipe_view(std::string_view line) {
+    std::vector<std::string_view> parts;
+    parts.reserve(14);
+    size_t start = 0;
+    while (start <= line.size()) {
+        size_t pos = line.find('|', start);
+        if (pos == std::string_view::npos) {
+            parts.push_back(line.substr(start));
+            break;
+        }
+        parts.push_back(line.substr(start, pos - start));
+        start = pos + 1;
     }
     return parts;
+}
+
+template <typename Int>
+bool parse_int_sv(std::string_view sv, Int& out) noexcept {
+    if (sv.empty()) return false;
+    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), out);
+    return ec == std::errc{} && ptr == sv.data() + sv.size();
 }
 
 bool is_valid_ymd(int y, int m, int d) {
@@ -266,95 +284,96 @@ void LedgerEngine::rebuild_indexes() {
 }
 
 void LedgerEngine::set_br_number_format(bool use_br) noexcept {
-    g_use_br_format = use_br;
+    g_use_br_format.store(use_br, std::memory_order_relaxed);
 }
 
 bool LedgerEngine::is_br_number_format() noexcept {
-    return g_use_br_format;
+    return g_use_br_format.load(std::memory_order_relaxed);
 }
 
 void LedgerEngine::set_display_usd_mode(bool use_usd, double ptax_rate) noexcept {
-    g_display_usd_mode = use_usd;
+    g_display_usd_mode.store(use_usd, std::memory_order_relaxed);
     if (ptax_rate > 0.01) {
-        g_ptax_rate = ptax_rate;
+        g_ptax_rate.store(ptax_rate, std::memory_order_relaxed);
     }
 }
 
 bool LedgerEngine::is_display_usd_mode() noexcept {
-    return g_display_usd_mode;
+    return g_display_usd_mode.load(std::memory_order_relaxed);
 }
 
 double LedgerEngine::ptax_rate() noexcept {
-    return g_ptax_rate;
+    return g_ptax_rate.load(std::memory_order_relaxed);
 }
 
-bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) {
+bool LedgerEngine::fetch_bacen_indicators_detached(BacenIndicators& ind, std::string& out_status_message) {
 #ifdef __EMSCRIPTEN__
     out_status_message = "USE THE [BACEN SYNC] BUTTON IN THE BOTTOM BAR FOR ASYNC BROWSER SYNC.";
-    return bacen_indicators_.live_synced;
+    return ind.live_synced;
 #else
+    // Fetch all 4 BACEN SGS series concurrently (latency = max instead of sum)
+    auto f_usd   = std::async(std::launch::async, [] { return http_get_bacen_sgs(1); });
+    auto f_eur   = std::async(std::launch::async, [] { return http_get_bacen_sgs(21619); });
+    auto f_selic = std::async(std::launch::async, [] { return http_get_bacen_sgs(432); });
+    auto f_ipca  = std::async(std::launch::async, [] { return http_get_bacen_sgs(433); });
+
     int ok_count = 0;
 
     // 1. SGS Series 1: USD PTAX Sell
     {
-        std::string json = http_get_bacen_sgs(1);
         std::string dt;
         double val = 0.0;
-        if (parse_sgs_json_entry(json, dt, val) && val > 0.1) {
-            bacen_indicators_.usd_ptax = val;
-            bacen_indicators_.usd_date = dt;
-            g_ptax_rate = val;
+        if (parse_sgs_json_entry(f_usd.get(), dt, val) && val > 0.1) {
+            ind.usd_ptax = val;
+            ind.usd_date = std::move(dt);
             ok_count++;
         }
     }
 
     // 2. SGS Series 21619: EUR PTAX Sell
     {
-        std::string json = http_get_bacen_sgs(21619);
         std::string dt;
         double val = 0.0;
-        if (parse_sgs_json_entry(json, dt, val) && val > 0.1) {
-            bacen_indicators_.eur_ptax = val;
-            bacen_indicators_.eur_date = dt;
+        if (parse_sgs_json_entry(f_eur.get(), dt, val) && val > 0.1) {
+            ind.eur_ptax = val;
+            ind.eur_date = std::move(dt);
             ok_count++;
         }
     }
 
     // 3. SGS Series 432: SELIC Target Rate (% p.a.)
     {
-        std::string json = http_get_bacen_sgs(432);
         std::string dt;
         double val = 0.0;
-        if (parse_sgs_json_entry(json, dt, val) && val > 0.0) {
-            bacen_indicators_.selic_meta_aa = val;
-            bacen_indicators_.selic_date = dt;
+        if (parse_sgs_json_entry(f_selic.get(), dt, val) && val > 0.0) {
+            ind.selic_meta_aa = val;
+            ind.selic_date = std::move(dt);
             ok_count++;
         }
     }
 
     // 4. SGS Series 433: Monthly IPCA (%)
     {
-        std::string json = http_get_bacen_sgs(433);
         std::string dt;
         double val = 0.0;
-        if (parse_sgs_json_entry(json, dt, val)) {
-            bacen_indicators_.ipca_mensal = val;
-            bacen_indicators_.ipca_date = dt;
+        if (parse_sgs_json_entry(f_ipca.get(), dt, val)) {
+            ind.ipca_mensal = val;
+            ind.ipca_date = std::move(dt);
             ok_count++;
         }
     }
 
     if (ok_count > 0) {
-        bacen_indicators_.live_synced = true;
-        bacen_indicators_.last_sync_time = current_iso_date() + " " + current_time_str();
+        ind.live_synced = true;
+        ind.last_sync_time = current_iso_date() + " " + current_time_str();
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(4)
             << "BACEN REST API (SGS/PTAX) LIVE SYNCED! "
-            << "USD PTAX: R$ " << bacen_indicators_.usd_ptax
-            << " | EUR PTAX: R$ " << bacen_indicators_.eur_ptax
+            << "USD PTAX: R$ " << ind.usd_ptax
+            << " | EUR PTAX: R$ " << ind.eur_ptax
             << std::setprecision(2)
-            << " | SELIC: " << bacen_indicators_.selic_meta_aa << "% p.a."
-            << " | IPCA: " << bacen_indicators_.ipca_mensal << "%";
+            << " | SELIC: " << ind.selic_meta_aa << "% p.a."
+            << " | IPCA: " << ind.ipca_mensal << "%";
         out_status_message = oss.str();
         return true;
     }
@@ -364,14 +383,24 @@ bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) 
 #endif
 }
 
+bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) {
+    BacenIndicators copy = bacen_indicators_;
+    if (fetch_bacen_indicators_detached(copy, out_status_message)) {
+        apply_bacen_indicators(copy);
+        return true;
+    }
+    return false;
+}
+
 void LedgerEngine::apply_bacen_indicators(const BacenIndicators& indicators) noexcept {
     bacen_indicators_ = indicators;
     if (bacen_indicators_.usd_ptax > 0.1) {
-        g_ptax_rate = bacen_indicators_.usd_ptax;
+        g_ptax_rate.store(bacen_indicators_.usd_ptax, std::memory_order_relaxed);
     }
     if (bacen_indicators_.last_sync_time.empty()) {
         bacen_indicators_.last_sync_time = current_iso_date() + " " + current_time_str();
     }
+    ++revision_;
 }
 
 std::filesystem::path LedgerEngine::binary_path() const {
@@ -414,50 +443,43 @@ std::string LedgerEngine::current_time_str() {
 std::optional<std::string> LedgerEngine::normalize_date(std::string_view raw) {
     std::string s = trim(raw);
     if (s.empty()) return std::string{};
+    std::string_view sv(s);
 
-    if (s.size() == 10 && s[4] == '-' && s[7] == '-') {
-        try {
-            int y = std::stoi(s.substr(0, 4));
-            int m = std::stoi(s.substr(5, 2));
-            int d = std::stoi(s.substr(8, 2));
-            if (!is_valid_ymd(y, m, d)) return std::nullopt;
-            std::ostringstream oss;
-            oss << std::setfill('0') << std::setw(4) << y << "-"
-                << std::setw(2) << m << "-" << std::setw(2) << d;
-            return oss.str();
-        } catch (...) {
+    auto format_ymd = [](int y, int m, int d) -> std::string {
+        char buf[11];
+        std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d", y, m, d);
+        return std::string(buf, 10);
+    };
+
+    int y = 0, m = 0, d = 0;
+    if (sv.size() == 10 && sv[4] == '-' && sv[7] == '-') {
+        if (!parse_int_sv(sv.substr(0, 4), y) ||
+            !parse_int_sv(sv.substr(5, 2), m) ||
+            !parse_int_sv(sv.substr(8, 2), d) ||
+            !is_valid_ymd(y, m, d)) {
             return std::nullopt;
         }
+        return format_ymd(y, m, d);
     }
 
-    if (s.size() == 10 && (s[2] == '/' || s[2] == '-') && (s[5] == '/' || s[5] == '-')) {
-        try {
-            int d = std::stoi(s.substr(0, 2));
-            int m = std::stoi(s.substr(3, 2));
-            int y = std::stoi(s.substr(6, 4));
-            if (!is_valid_ymd(y, m, d)) return std::nullopt;
-            std::ostringstream oss;
-            oss << std::setfill('0') << std::setw(4) << y << "-"
-                << std::setw(2) << m << "-" << std::setw(2) << d;
-            return oss.str();
-        } catch (...) {
+    if (sv.size() == 10 && (sv[2] == '/' || sv[2] == '-') && (sv[5] == '/' || sv[5] == '-')) {
+        if (!parse_int_sv(sv.substr(0, 2), d) ||
+            !parse_int_sv(sv.substr(3, 2), m) ||
+            !parse_int_sv(sv.substr(6, 4), y) ||
+            !is_valid_ymd(y, m, d)) {
             return std::nullopt;
         }
+        return format_ymd(y, m, d);
     }
 
-    if (s.size() == 8 && std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); })) {
-        try {
-            int d = std::stoi(s.substr(0, 2));
-            int m = std::stoi(s.substr(2, 2));
-            int y = std::stoi(s.substr(4, 4));
-            if (!is_valid_ymd(y, m, d)) return std::nullopt;
-            std::ostringstream oss;
-            oss << std::setfill('0') << std::setw(4) << y << "-"
-                << std::setw(2) << m << "-" << std::setw(2) << d;
-            return oss.str();
-        } catch (...) {
+    if (sv.size() == 8 && std::all_of(sv.begin(), sv.end(), [](unsigned char c) { return std::isdigit(c); })) {
+        if (!parse_int_sv(sv.substr(0, 2), d) ||
+            !parse_int_sv(sv.substr(2, 2), m) ||
+            !parse_int_sv(sv.substr(4, 4), y) ||
+            !is_valid_ymd(y, m, d)) {
             return std::nullopt;
         }
+        return format_ymd(y, m, d);
     }
 
     return std::nullopt;
@@ -492,40 +514,50 @@ std::string LedgerEngine::format_date_retro(std::string_view iso_date) {
 }
 
 std::string LedgerEngine::format_currency(int64_t cents, bool include_symbol) {
+    const bool use_usd = g_display_usd_mode.load(std::memory_order_relaxed);
+    const double rate = g_ptax_rate.load(std::memory_order_relaxed);
+    const bool use_br = g_use_br_format.load(std::memory_order_relaxed);
+
     int64_t effective_cents = cents;
-    if (g_display_usd_mode && g_ptax_rate > 0.01) {
-        effective_cents = static_cast<int64_t>(std::llround(static_cast<double>(cents) / g_ptax_rate));
+    if (use_usd && rate > 0.01) {
+        effective_cents = static_cast<int64_t>(std::llround(static_cast<double>(cents) / rate));
     }
 
-    bool neg = effective_cents < 0;
+    const bool neg = effective_cents < 0;
     uint64_t abs_cents = static_cast<uint64_t>(neg ? -effective_cents : effective_cents);
-    uint64_t whole = abs_cents / 100;
-    uint64_t frac = abs_cents % 100;
+    const char thousand_sep = use_br ? '.' : ',';
+    const char dec_sep = use_br ? ',' : '.';
 
-    char thousand_sep = g_use_br_format ? '.' : ',';
-    char dec_sep = g_use_br_format ? ',' : '.';
+    char buf[40];
+    char* p = buf + sizeof(buf);
+    *--p = static_cast<char>('0' + (abs_cents % 10));
+    abs_cents /= 10;
+    *--p = static_cast<char>('0' + (abs_cents % 10));
+    abs_cents /= 10;
+    *--p = dec_sep;
 
-    std::string whole_str = std::to_string(whole);
-    std::string grouped;
-    int count = 0;
-    for (auto it = whole_str.rbegin(); it != whole_str.rend(); ++it) {
-        if (count > 0 && count % 3 == 0) {
-            grouped.push_back(thousand_sep);
+    int digits = 0;
+    do {
+        if (digits > 0 && digits % 3 == 0) {
+            *--p = thousand_sep;
         }
-        grouped.push_back(*it);
-        ++count;
-    }
-    std::reverse(grouped.begin(), grouped.end());
+        *--p = static_cast<char>('0' + (abs_cents % 10));
+        abs_cents /= 10;
+        ++digits;
+    } while (abs_cents > 0);
 
-    std::ostringstream oss;
-    if (include_symbol) {
-        oss << (g_display_usd_mode ? "US$ " : "R$ ");
-    }
     if (neg) {
-        oss << "-";
+        *--p = '-';
     }
-    oss << grouped << dec_sep << std::setfill('0') << std::setw(2) << frac;
-    return oss.str();
+
+    const size_t num_len = static_cast<size_t>((buf + sizeof(buf)) - p);
+    std::string out;
+    out.reserve(num_len + (include_symbol ? 4 : 0));
+    if (include_symbol) {
+        out.append(use_usd ? "US$ " : "R$ ");
+    }
+    out.append(p, num_len);
+    return out;
 }
 
 std::string LedgerEngine::format_signed_currency(int64_t cents, bool include_symbol) {
@@ -737,6 +769,7 @@ bool LedgerEngine::load() {
                     next_id_ = nid;
                     last_crc32_ = crc;
                     rebuild_indexes();
+                    ++revision_;
                     return true;
                 }
             }
@@ -763,35 +796,37 @@ bool LedgerEngine::load() {
         line = trim(line);
         if (line.empty() || line[0] == '#') continue;
 
-        auto parts = split_pipe(line);
+        auto parts = split_pipe_view(line);
         if (parts.empty()) continue;
 
         if (parts[0] == "ACC" && parts.size() >= 8) {
             ClientAccount acc;
-            acc.account_number = parts[1];
-            acc.agency = parts[2];
-            acc.name = parts[3];
-            acc.document = parts[4];
-            acc.residence = parts[5];
-            acc.opening_balance_cents = std::stoll(parts[6]);
-            acc.created_date = parts[7];
+            acc.account_number = std::string(parts[1]);
+            acc.agency = std::string(parts[2]);
+            acc.name = std::string(parts[3]);
+            acc.document = std::string(parts[4]);
+            acc.residence = std::string(parts[5]);
+            parse_int_sv(parts[6], acc.opening_balance_cents);
+            acc.created_date = std::string(parts[7]);
             acc.active = (parts.size() >= 9) ? (parts[8] == "1") : true;
-            acc.account_class = (parts.size() >= 10 && !parts[9].empty()) ? parts[9] : "ANALYTICAL";
+            acc.account_class = (parts.size() >= 10 && !parts[9].empty()) ? std::string(parts[9]) : "ANALYTICAL";
             accounts_.push_back(std::move(acc));
         } else if (parts[0] == "TXN" && parts.size() >= 13) {
             LedgerEntry e;
-            e.id = std::stoll(parts[1]);
-            e.date = parts[2];
-            e.time = parts[3];
-            e.account_number = parts[4];
-            e.counterpart_account = parts[5];
-            e.transaction_code = parts[6];
-            e.group_code = parts[7];
-            e.description = parts[8];
-            e.debit_cents = std::stoll(parts[9]);
-            e.credit_cents = std::stoll(parts[10]);
-            e.linked_entry_id = std::stoll(parts[11]);
-            e.type = static_cast<EntryType>(std::stoi(parts[12]));
+            int type_int = 1;
+            parse_int_sv(parts[1], e.id);
+            e.date = std::string(parts[2]);
+            e.time = std::string(parts[3]);
+            e.account_number = std::string(parts[4]);
+            e.counterpart_account = std::string(parts[5]);
+            e.transaction_code = std::string(parts[6]);
+            e.group_code = std::string(parts[7]);
+            e.description = std::string(parts[8]);
+            parse_int_sv(parts[9], e.debit_cents);
+            parse_int_sv(parts[10], e.credit_cents);
+            parse_int_sv(parts[11], e.linked_entry_id);
+            parse_int_sv(parts[12], type_int);
+            e.type = static_cast<EntryType>(type_int);
             e.status = (parts.size() >= 14 && parts[13] == "1") ? EntryStatus::Posted : EntryStatus::Unposted;
             if (e.id > max_id) max_id = e.id;
             entries_.push_back(std::move(e));
@@ -814,6 +849,7 @@ bool LedgerEngine::load() {
         seed_demo_data();
     }
     rebuild_indexes();
+    ++revision_;
     save();
     return true;
 }
@@ -966,17 +1002,25 @@ void LedgerEngine::seed_demo_data() {
     add_seed("2026-02-20", "17:22:10", "4055-2", "", "DEP100", "01", "DIVIDEND PAYOUT - SHAREHOLDER CREDIT", 0, 80000, 0, EntryType::Credit, EntryStatus::Unposted);
     add_seed("2026-02-22", "12:04:55", "3010-5", "", "DEB200", "01", "COURIER SERVICES - DOCUMENT DISPATCH", 2500, 0, 0, EntryType::Debit, EntryStatus::Unposted);
     rebuild_indexes();
+    ++revision_;
 }
 
-std::optional<ClientAccount> LedgerEngine::find_account(std::string_view account_number) const {
+const ClientAccount* LedgerEngine::find_account_ptr(std::string_view account_number) const {
     std::string target = to_upper(trim(account_number));
     if (auto it = account_index_.find(target); it != account_index_.end() && it->second < accounts_.size()) {
-        return accounts_[it->second];
+        return &accounts_[it->second];
     }
     for (const auto& a : accounts_) {
         if (to_upper(a.account_number) == target) {
-            return a;
+            return &a;
         }
+    }
+    return nullptr;
+}
+
+std::optional<ClientAccount> LedgerEngine::find_account(std::string_view account_number) const {
+    if (const ClientAccount* ptr = find_account_ptr(account_number)) {
+        return *ptr;
     }
     return std::nullopt;
 }
@@ -1017,6 +1061,7 @@ bool LedgerEngine::upsert_account(const ClientAccount& account, std::string& out
             if (!account.account_class.empty()) existing.account_class = to_upper(trim(account.account_class));
             existing.opening_balance_cents = account.opening_balance_cents;
             existing.active = account.active;
+            ++revision_;
             save();
             return true;
         }
@@ -1034,6 +1079,7 @@ bool LedgerEngine::upsert_account(const ClientAccount& account, std::string& out
     }
     accounts_.push_back(std::move(created));
     rebuild_indexes();
+    ++revision_;
     save();
     return true;
 }
@@ -1081,6 +1127,7 @@ bool LedgerEngine::record_deposit(
     if (out_id) *out_id = entry.id;
     entry_index_[entry.id] = entries_.size();
     entries_.push_back(std::move(entry));
+    ++revision_;
     save();
     return true;
 }
@@ -1156,6 +1203,7 @@ bool LedgerEngine::record_withdrawal(
     if (out_id) *out_id = entry.id;
     entry_index_[entry.id] = entries_.size();
     entries_.push_back(std::move(entry));
+    ++revision_;
     save();
     return true;
 }
@@ -1240,6 +1288,7 @@ bool LedgerEngine::record_transfer(
     entries_.push_back(std::move(deb));
     entry_index_[cred.id] = entries_.size();
     entries_.push_back(std::move(cred));
+    ++revision_;
     save();
     return true;
 }
@@ -1388,6 +1437,7 @@ bool LedgerEngine::delete_unposted_entry(int64_t entry_id, std::string& out_erro
         }
     }
     rebuild_indexes();
+    ++revision_;
     save();
     return true;
 }
@@ -1442,6 +1492,7 @@ bool LedgerEngine::post_all_unposted_strict(std::string_view account_filter, siz
         }
     }
     if (out_posted_count > 0) {
+        ++revision_;
         save();
     }
     return true;
@@ -1496,7 +1547,9 @@ bool LedgerEngine::create_balancing_counterpart_entry(std::string_view account_f
     }
 
     if (out_id) *out_id = bal.id;
+    entry_index_[bal.id] = entries_.size();
     entries_.push_back(std::move(bal));
+    ++revision_;
     save();
 
     out_message = "ACCOUNTING COUNTERPART CREATED ON ACCOUNT " + target_acc +
@@ -1541,6 +1594,7 @@ bool LedgerEngine::reverse_posted_entry(int64_t entry_id, std::string_view rever
 
     entries_.push_back(std::move(rev));
     rebuild_indexes();
+    ++revision_;
     save();
     return true;
 }
@@ -1559,7 +1613,7 @@ std::pair<std::vector<StatementRow>, StatementSummary> LedgerEngine::query_state
         if (acc_filter == "@SYNTHETIC" || acc_filter == "@ANALYTICAL" ||
             acc_filter == "@SINTETICA" || acc_filter == "@ANALITICA") {
             bool want_synth = (acc_filter == "@SYNTHETIC" || acc_filter == "@SINTETICA");
-            auto acc_obj = find_account(acc_num);
+            const ClientAccount* acc_obj = find_account_ptr(acc_num);
             if (!acc_obj) return !want_synth;
             std::string cls = to_upper(acc_obj->account_class);
             bool is_synth = (cls == "SYNTHETIC" || cls == "SINTETICA");
@@ -1593,6 +1647,7 @@ std::pair<std::vector<StatementRow>, StatementSummary> LedgerEngine::query_state
 
     int64_t running = summary.opening_balance_cents;
     std::vector<StatementRow> rows;
+    rows.reserve(sorted_entries.size());
 
     for (const LedgerEntry* e : sorted_entries) {
         if (!start_dt.empty() && e->date < start_dt) {
