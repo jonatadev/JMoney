@@ -1,6 +1,9 @@
 #pragma once
 
+#include "domain/formatting.hpp"
+
 #include <cstdint>
+#include <expected>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -104,6 +107,11 @@ struct TrialBalanceReport {
     bool is_balanced() const noexcept { return sum_debits_cents == sum_credits_cents; }
 };
 
+struct TransferIds {
+    int64_t debit_id = 0;
+    int64_t credit_id = 0;
+};
+
 struct BacenIndicators {
     bool live_synced = false;
     double usd_ptax = 5.00;         // SGS Series 1 (USD PTAX Sell)
@@ -192,25 +200,60 @@ public:
 
     bool reverse_posted_entry(int64_t entry_id, std::string_view reversal_date, std::string& out_error);
 
+    // Idiomatic C++23 std::expected APIs (type-safe result / error handling without out-parameters)
+    [[nodiscard]] std::expected<void, std::string> try_upsert_account(const ClientAccount& account);
+    [[nodiscard]] std::expected<int64_t, std::string> try_record_deposit(
+        std::string_view account_number,
+        std::string_view date,
+        int64_t amount_cents,
+        std::string_view description,
+        std::string_view tx_code = "DEP100",
+        std::string_view group_code = "01",
+        int64_t linked_id = 0
+    );
+    [[nodiscard]] std::expected<int64_t, std::string> try_record_withdrawal(
+        std::string_view account_number,
+        std::string_view date,
+        int64_t amount_cents,
+        std::string_view description,
+        std::string_view tx_code = "DEB200",
+        std::string_view group_code = "01",
+        int64_t linked_id = 0
+    );
+    [[nodiscard]] std::expected<TransferIds, std::string> try_record_transfer(
+        std::string_view from_account,
+        std::string_view to_account,
+        std::string_view date,
+        int64_t amount_cents,
+        std::string_view description,
+        std::string_view tx_code = "TRF300",
+        std::string_view group_code = "01"
+    );
+    [[nodiscard]] std::expected<void, std::string> try_delete_unposted_entry(int64_t entry_id);
+    [[nodiscard]] std::expected<size_t, std::string> try_post_all_unposted_strict(std::string_view account_filter = "");
+    [[nodiscard]] std::expected<void, std::string> try_reverse_posted_entry(int64_t entry_id, std::string_view reversal_date);
+    [[nodiscard]] std::expected<void, std::string> try_export_csv(const StatementFilter& filter, const std::filesystem::path& csv_path) const;
+    [[nodiscard]] std::expected<void, std::string> try_export_trial_balance_csv(const std::filesystem::path& csv_path, bool posted_only = false) const;
+
     // Statement Query by Date Range, Cost Center and General Ledger
     std::pair<std::vector<StatementRow>, StatementSummary> query_statement(const StatementFilter& filter) const;
     TrialBalanceReport compute_trial_balance(bool posted_only = false) const;
 
-    // Currency / date formatting and parsing utilities
-    static void set_br_number_format(bool use_br) noexcept;
-    static bool is_br_number_format() noexcept;
-    static void set_display_usd_mode(bool use_usd, double ptax_rate = 5.00) noexcept;
-    static bool is_display_usd_mode() noexcept;
-    static double ptax_rate() noexcept;
+    // Currency / date formatting and parsing utilities (delegated to jmoney::domain::format)
+    static void set_br_number_format(bool use_br) noexcept { format::set_br_number_format(use_br); }
+    static bool is_br_number_format() noexcept { return format::is_br_number_format(); }
+    static void set_display_usd_mode(bool use_usd, double ptax_rate = 5.00) noexcept { format::set_display_usd_mode(use_usd, ptax_rate); }
+    static bool is_display_usd_mode() noexcept { return format::is_display_usd_mode(); }
+    static double ptax_rate() noexcept { return format::ptax_rate(); }
 
-    static std::string format_currency(int64_t cents, bool include_symbol = false);
-    static std::string format_signed_currency(int64_t cents, bool include_symbol = true);
-    static std::optional<int64_t> parse_amount_input(std::string_view raw);
-    static std::optional<std::string> normalize_date(std::string_view raw); // Accepts YYYY-MM-DD or DD/MM/YYYY or DDMMYYYY
-    static std::string format_date_br(std::string_view iso_date);           // YYYY-MM-DD -> DD/MM/YYYY
-    static std::string format_date_retro(std::string_view iso_date);        // YYYY-MM-DD -> DD/MM/YY (ULTRA-LEDGER style)
-    static std::string current_iso_date();
-    static std::string current_time_str();
+    static std::string format_currency(int64_t cents, bool include_symbol = false) { return format::format_currency(cents, include_symbol); }
+    static std::string format_signed_currency(int64_t cents, bool include_symbol = true) { return format::format_signed_currency(cents, include_symbol); }
+    static std::optional<int64_t> parse_amount_input(std::string_view raw) { return format::parse_amount_input(raw); }
+    static std::optional<std::string> normalize_date(std::string_view raw) { return format::normalize_date(raw); }
+    static std::string format_date_br(std::string_view iso_date) { return format::format_date_br(iso_date); }
+    static std::string format_date_retro(std::string_view iso_date) { return format::format_date_retro(iso_date); }
+    static std::string current_iso_date() { return format::current_iso_date(); }
+    static std::string current_time_str() { return format::current_time_str(); }
 
     const std::filesystem::path& data_path() const noexcept { return data_path_; }
     std::filesystem::path binary_path() const;

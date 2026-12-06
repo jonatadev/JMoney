@@ -398,3 +398,51 @@ TEST_CASE("Trial Balance computation and CSV export") {
     }
     CHECK(last_line.find("\"TOTAL\",\"CONSOLIDATED\"") != std::string::npos);
 }
+
+TEST_CASE("C++23 std::expected LedgerEngine APIs and domain::format namespace") {
+    using namespace jmoney::domain;
+    FormatGuard guard;
+
+    CHECK(format::format_currency(123456, true) == "R$ 1,234.56");
+    CHECK(format::parse_amount_input("1.234,56") == 123456);
+    CHECK(format::normalize_date("15/02/2026") == "2026-02-15");
+    CHECK(format::format_date_br("2026-02-15") == "15/02/2026");
+
+    TempLedgerDir tmp;
+    LedgerEngine engine(tmp.ledger_path);
+    REQUIRE(engine.load());
+
+    // Valid deposit + withdrawal + delete via std::expected
+    auto dep_id = engine.try_record_deposit("1042-0", "2026-03-01", 25000, "EXPECTED DEPOSIT");
+    REQUIRE(dep_id.has_value());
+    CHECK(*dep_id >= 1042);
+
+    auto del_res = engine.try_delete_unposted_entry(*dep_id);
+    CHECK(del_res.has_value());
+
+    // Invalid deposit returns std::unexpected with error message
+    auto bad_dep = engine.try_record_deposit("9999-9", "2026-03-01", 1000, "MISSING ACCOUNT");
+    REQUIRE_FALSE(bad_dep.has_value());
+    CHECK_FALSE(bad_dep.error().empty());
+
+    // Balanced double-entry transfer + strict post via std::expected
+    auto trf = engine.try_record_transfer("1042-0", "3010-5", "2026-03-02", 15000, "EXPECTED TRANSFER");
+    REQUIRE(trf.has_value());
+    CHECK(trf->debit_id > 0);
+    CHECK(trf->credit_id == trf->debit_id + 1);
+
+    // Demo seed includes an open unposted batch; balance it if needed before strict posting
+    if (!engine.audit_unposted_batch("").is_balanced()) {
+        std::string bal_msg;
+        REQUIRE(engine.create_balancing_counterpart_entry("", bal_msg));
+    }
+
+    auto posted = engine.try_post_all_unposted_strict();
+    REQUIRE(posted.has_value());
+    CHECK(*posted >= 2);
+
+    // Reversal of posted entry + CSV exports via std::expected
+    CHECK(engine.try_reverse_posted_entry(trf->debit_id, "2026-03-03").has_value());
+    CHECK(engine.try_export_csv(StatementFilter{}, tmp.dir / "expected_stmt.csv").has_value());
+    CHECK(engine.try_export_trial_balance_csv(tmp.dir / "expected_trial.csv", false).has_value());
+}

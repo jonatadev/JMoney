@@ -121,13 +121,12 @@ void JMoneyApp::handle_trial_balance_modal_key(const KeyEvent& ev) {
         return;
     }
     if (ev.code == KeyCode::Char && (ev.ch == 'x' || ev.ch == 'X')) {
-        std::string err;
         auto csv_path = engine_.data_path().parent_path() / "trial_balance.csv";
-        if (engine_.export_trial_balance_csv(csv_path, err, false)) {
+        if (auto res = engine_.try_export_trial_balance_csv(csv_path, false); res) {
             status_banner_ = "TRIAL BALANCE EXPORTED TO CSV: " + csv_path.generic_string();
             status_is_error_ = false;
         } else {
-            status_banner_ = err;
+            status_banner_ = res.error();
             status_is_error_ = true;
         }
         modal_ = ModalType::None;
@@ -188,15 +187,14 @@ void JMoneyApp::handle_entry_detail_modal_key(const KeyEvent& ev) {
     }
     if (ev.code == KeyCode::Char && (ev.ch == 'r' || ev.ch == 'R' || ev.ch == 'e' || ev.ch == 'E') && !rows_.empty()) {
         const auto& entry = rows_[static_cast<size_t>(selected_row_)].entry;
-        std::string err;
-        if (engine_.reverse_posted_entry(entry.id, domain::LedgerEngine::current_iso_date(), err)) {
+        if (auto res = engine_.try_reverse_posted_entry(entry.id, domain::format::current_iso_date()); res) {
             modal_ = ModalType::None;
             refresh_statement();
             status_banner_ = "ACCOUNTING REVERSAL RECORDED SUCCESSFULLY FOR ENTRY ID# " + std::to_string(entry.id) + ".";
             status_is_error_ = false;
         } else {
             modal_ = ModalType::None;
-            open_security_modal("OPERATION DENIED BY LEDGER", err, "VERIFY ENTRY STATUS BEFORE REVERSING");
+            open_security_modal("OPERATION DENIED BY LEDGER", res.error(), "VERIFY ENTRY STATUS BEFORE REVERSING");
         }
     }
 }
