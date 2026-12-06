@@ -231,7 +231,7 @@ std::string ScreenBuffer::render_ansi() const {
     std::string out;
     out.reserve(static_cast<size_t>(width_ * height_ * 12));
     // Re-assert window title + icon via OSC 0 on full render
-    out.append("\x1b]0;\xF0\x9F\x8F\xA6 JMONEY // BANCO JMONEY S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]\x07");
+    out.append("\x1b]0;\xF0\x9F\x8F\xA6 JMONEY // JMONEY BANK S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]\x07");
     out.append("\x1b[H"); // Cursor home (top-left)
 
     Style current_style{};
@@ -450,7 +450,7 @@ void Terminal::init_os_terminal() {
     // Enter alternate screen buffer, hide cursor, and set initial Bank title + icon
     std::fwrite("\x1b[?1049h\x1b[?25l\x1b[2J", 1, 16, stdout);
     std::fflush(stdout);
-    set_window_title("\xF0\x9F\x8F\xA6 JMONEY // BANCO JMONEY S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]");
+    set_window_title("\xF0\x9F\x8F\xA6 JMONEY // JMONEY BANK S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]");
 }
 
 void Terminal::set_window_title(std::string_view title) {
@@ -627,7 +627,7 @@ void Terminal::init_os_terminal() {
 
     std::fwrite("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H", 1, 19, stdout);
     std::fflush(stdout);
-    set_window_title("\xF0\x9F\x8F\xA6 JMONEY // BANCO JMONEY S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]");
+    set_window_title("\xF0\x9F\x8F\xA6 JMONEY // JMONEY BANK S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]");
 }
 
 void Terminal::restore_os_terminal() {

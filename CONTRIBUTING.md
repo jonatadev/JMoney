@@ -1,42 +1,42 @@
-# Contribuindo com o JMoney
+# Contributing to JMoney
 
-Este projeto segue rigorosamente a especificação [**Conventional Commits v1.0.0**](https://www.conventionalcommits.org/en/v1.0.0/).
+This project strictly follows the [**Conventional Commits v1.0.0**](https://www.conventionalcommits.org/en/v1.0.0/) specification.
 
-## Formato das Mensagens de Commit
+## Commit Message Format
 
 ```text
-<tipo>[escopo opcional][! opcional]: <descrição>
+<type>[optional scope][optional !]: <description>
 
-[corpo opcional]
+[optional body]
 
-[rodapé(s) opcional(is)]
+[optional footer(s)]
 ```
 
-### Tipos Permitidos
+### Allowed Types
 
-| Tipo | Quando usar |
+| Type | When to use |
 | :--- | :--- |
-| `feat` | Nova funcionalidade (corresponde a `MINOR` no SemVer) |
-| `fix` | Correção de bug (corresponde a `PATCH` no SemVer) |
-| `docs` | Alterações apenas em documentação (`README.md`, `CONTRIBUTING.md`, comentários) |
-| `style` | Formatação, espaços, ponto e vírgula (sem alteração de lógica) |
-| `refactor` | Refatoração de código que não corrige bug nem adiciona funcionalidade |
-| `perf` | Melhoria de desempenho |
-| `test` | Adição ou correção de testes |
-| `build` | Alterações no sistema de build (`CMakeLists.txt`, Emscripten, dependências) |
-| `ci` | Alterações em workflows de CI/CD (`.github/workflows/*`) |
-| `chore` | Tarefas de manutenção que não modificam `src/` nem testes |
-| `revert` | Reversão de um commit anterior |
+| `feat` | A new feature (correlates with `MINOR` in SemVer) |
+| `fix` | A bug fix (correlates with `PATCH` in SemVer) |
+| `docs` | Documentation-only changes (`README.md`, `CONTRIBUTING.md`, comments) |
+| `style` | Formatting, whitespace, semicolons (no logic change) |
+| `refactor` | Code refactoring that neither fixes a bug nor adds a feature |
+| `perf` | Performance improvement |
+| `test` | Adding or fixing tests |
+| `build` | Changes affecting the build system (`CMakeLists.txt`, Emscripten, dependencies) |
+| `ci` | Changes to CI/CD workflows (`.github/workflows/*`) |
+| `chore` | Maintenance tasks that do not modify `src/` or tests |
+| `revert` | Reverts a previous commit |
 
-### Escopos Sugeridos
+### Suggested Scopes
 
 `ledger`, `tui`, `wasm`, `web`, `bacen`, `cmake`, `pages`, `repo`
 
 ### Breaking Changes
 
-Mudanças incompatíveis (`MAJOR` no SemVer) devem incluir `!` antes de `:` ou o rodapé `BREAKING CHANGE: <descrição>`.
+Breaking API changes (`MAJOR` in SemVer) must include `!` before `:` or a `BREAKING CHANGE: <description>` footer.
 
-### Exemplos
+### Examples
 
 ```text
 feat(wasm): add localStorage persistence for browser ledger
@@ -48,9 +48,9 @@ feat(ledger)!: change binary snapshot header to JMNYBIN3
 BREAKING CHANGE: main.dat snapshots from v2 are no longer readable directly.
 ```
 
-### Coautoria
+### Co-authorship
 
-Quando houver coautores (incluindo assistentes de IA), inclua o rodapé após uma linha em branco:
+When co-authors are involved (including AI assistants), add the trailer after a blank line:
 
 ```text
 Co-authored-by: Google Antigravity <176961590+gemini-code-assist[bot]@users.noreply.github.com>

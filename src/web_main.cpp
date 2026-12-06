@@ -85,21 +85,21 @@ JMONEY_EXPORT const char* jmoney_export_csv() {
     if (!g_engine || !g_app) {
         return "";
     }
-    std::filesystem::path csv_path = std::filesystem::path("data") / "extrato_export.csv";
+    std::filesystem::path csv_path = std::filesystem::path("data") / "statement_export.csv";
     std::string err;
     if (!g_engine->export_csv(g_app->current_filter(), csv_path, err)) {
-        g_app->set_status_message("ERRO AO EXPORTAR CSV: " + err, true);
+        g_app->set_status_message("ERROR EXPORTING CSV: " + err, true);
         return "";
     }
     std::ifstream in(csv_path, std::ios::binary);
     if (!in) {
-        g_app->set_status_message("ERRO AO LER ARQUIVO CSV EXPORTADO.", true);
+        g_app->set_status_message("ERROR READING EXPORTED CSV FILE.", true);
         return "";
     }
     std::ostringstream oss;
     oss << in.rdbuf();
     g_csv_buf = oss.str();
-    g_app->set_status_message("EXTRATO CSV EXPORTADO PARA DOWNLOAD NO NAVEGADOR!", false);
+    g_app->set_status_message("CSV STATEMENT EXPORTED FOR BROWSER DOWNLOAD!", false);
     return g_csv_buf.c_str();
 }
 
@@ -115,7 +115,7 @@ JMONEY_EXPORT void jmoney_set_bacen_rates(
     }
     if (!live_ok) {
         g_app->set_status_message(
-            "API BACEN INDISPONIVEL OU BLOQUEADA POR CORS (OPERANDO COM TAXAS LOCAIS EM CACHE).",
+            "BACEN API UNAVAILABLE OR BLOCKED BY CORS (USING LOCAL CACHED RATES).",
             true
         );
         return;
@@ -145,10 +145,10 @@ JMONEY_EXPORT void jmoney_set_bacen_rates(
 
     std::ostringstream oss;
     oss << std::fixed << std::setprecision(4)
-        << "BACEN SGS/PTAX AO VIVO! USD: R$ " << ind.usd_ptax
+        << "BACEN SGS/PTAX LIVE! USD: R$ " << ind.usd_ptax
         << " | EUR: R$ " << ind.eur_ptax
         << std::setprecision(2)
-        << " | SELIC: " << ind.selic_meta_aa << "% a.a."
+        << " | SELIC: " << ind.selic_meta_aa << "% p.a."
         << " | IPCA: " << ind.ipca_mensal << "%";
     g_app->set_status_message(oss.str(), false);
 }
@@ -161,7 +161,7 @@ JMONEY_EXPORT void jmoney_reset_demo() {
     g_engine->seed_demo_data();
     g_engine->save();
     g_app->reload_after_external_change();
-    g_app->set_status_message("BASE DE DEMONSTRACAO RESTAURADA COM SUCESSO!", false);
+    g_app->set_status_message("DEMO DATABASE RESTORED SUCCESSFULLY!", false);
 }
 
 } // extern "C"

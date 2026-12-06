@@ -126,7 +126,7 @@ bool read_bin_str(std::istream& is, std::string& s, uint32_t& crc) {
     return true;
 }
 
-// Tokenizer that respects double quotes for Quick-Entry (`DEB 1042 1200.00 "Aluguel Sede"`)
+// Tokenizer that respects double quotes for Quick-Entry (`DEB 1042 1200.00 "Office Rent"`)
 std::vector<std::string> tokenize_command(std::string_view input) {
     std::vector<std::string> tokens;
     std::string current;
@@ -290,12 +290,12 @@ double LedgerEngine::ptax_rate() noexcept {
 
 bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) {
 #ifdef __EMSCRIPTEN__
-    out_status_message = "USE O BOTAO [BACEN SYNC] NA BARRA INFERIOR PARA CONSULTA ASSINCRONA NO NAVEGADOR.";
+    out_status_message = "USE THE [BACEN SYNC] BUTTON IN THE BOTTOM BAR FOR ASYNC BROWSER SYNC.";
     return bacen_indicators_.live_synced;
 #else
     int ok_count = 0;
 
-    // 1. Serie SGS 1: Dolar PTAX Venda
+    // 1. SGS Series 1: USD PTAX Sell
     {
         std::string json = http_get_bacen_sgs(1);
         std::string dt;
@@ -308,7 +308,7 @@ bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) 
         }
     }
 
-    // 2. Serie SGS 21619: Euro PTAX Venda
+    // 2. SGS Series 21619: EUR PTAX Sell
     {
         std::string json = http_get_bacen_sgs(21619);
         std::string dt;
@@ -320,7 +320,7 @@ bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) 
         }
     }
 
-    // 3. Serie SGS 432: Taxa SELIC Meta (% a.a.)
+    // 3. SGS Series 432: SELIC Target Rate (% p.a.)
     {
         std::string json = http_get_bacen_sgs(432);
         std::string dt;
@@ -332,7 +332,7 @@ bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) 
         }
     }
 
-    // 4. Serie SGS 433: IPCA Mensal (%)
+    // 4. SGS Series 433: Monthly IPCA (%)
     {
         std::string json = http_get_bacen_sgs(433);
         std::string dt;
@@ -349,17 +349,17 @@ bool LedgerEngine::fetch_bacen_live_indicators(std::string& out_status_message) 
         bacen_indicators_.last_sync_time = current_iso_date() + " " + current_time_str();
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(4)
-            << "API REST BACEN (SGS/PTAX) SINCRONIZADA AO VIVO! "
+            << "BACEN REST API (SGS/PTAX) LIVE SYNCED! "
             << "USD PTAX: R$ " << bacen_indicators_.usd_ptax
             << " | EUR PTAX: R$ " << bacen_indicators_.eur_ptax
             << std::setprecision(2)
-            << " | SELIC: " << bacen_indicators_.selic_meta_aa << "% a.a."
+            << " | SELIC: " << bacen_indicators_.selic_meta_aa << "% p.a."
             << " | IPCA: " << bacen_indicators_.ipca_mensal << "%";
         out_status_message = oss.str();
         return true;
     }
 
-    out_status_message = "FALHA DE CONEXAO COM API.BCB.GOV.BR (OPERANDO COM TAXAS LOCAIS EM CACHE).";
+    out_status_message = "FAILED TO CONNECT TO API.BCB.GOV.BR (USING LOCAL CACHED RATES).";
     return false;
 #endif
 }
@@ -776,7 +776,7 @@ bool LedgerEngine::load() {
             acc.opening_balance_cents = std::stoll(parts[6]);
             acc.created_date = parts[7];
             acc.active = (parts.size() >= 9) ? (parts[8] == "1") : true;
-            acc.account_class = (parts.size() >= 10 && !parts[9].empty()) ? parts[9] : "ANALITICA";
+            acc.account_class = (parts.size() >= 10 && !parts[9].empty()) ? parts[9] : "ANALYTICAL";
             accounts_.push_back(std::move(acc));
         } else if (parts[0] == "TXN" && parts.size() >= 13) {
             LedgerEntry e;
@@ -803,8 +803,8 @@ bool LedgerEngine::load() {
     // Ensure our Synthetic Treasury/Clearing Account exists for Double-Entry Batch Balancing
     if (!find_account("0001-X")) {
         accounts_.push_back(ClientAccount{
-            "0001-X", "0001", "CAIXA CENTRAL / CONTA SINTETICA DE COMPENSACAO",
-            "00.000.000/0001-91", "CONTA SINTETICA (TESOURARIA)", "SINTETICA", 0, "2026-01-01", true
+            "0001-X", "0001", "CENTRAL VAULT / SYNTHETIC CLEARING ACCOUNT",
+            "00.000.000/0001-91", "SYNTHETIC ACCOUNT (TREASURY)", "SYNTHETIC", 0, "2026-01-01", true
         });
         rebuild_indexes();
     }
@@ -887,12 +887,12 @@ bool LedgerEngine::export_csv(const StatementFilter& filter, const std::filesyst
         }
         std::ofstream out(csv_path, std::ios::trunc);
         if (!out.is_open()) {
-            out_error = "NAO FOI POSSIVEL CRIAR O ARQUIVO CSV: " + csv_path.string();
+            out_error = "UNABLE TO CREATE CSV FILE: " + csv_path.string();
             return false;
         }
 
         auto [rows, sum] = query_statement(filter);
-        out << "ID,DATA,HORA,CONTA,CONTRAPARTIDA,TRANSACAO,GRUPO_CUSTO,HISTORICO,DEBITO,CREDITO,SALDO_ACUMULADO,STATUS\n";
+        out << "ID,DATE,TIME,ACCOUNT,COUNTERPART,TRANSACTION,COST_GROUP,DESCRIPTION,DEBIT,CREDIT,RUNNING_BALANCE,STATUS\n";
         for (const auto& r : rows) {
             const auto& e = r.entry;
             out << e.id << ","
@@ -921,24 +921,24 @@ void LedgerEngine::seed_demo_data() {
     next_id_ = 1042;
 
     accounts_.push_back(ClientAccount{
-        "1042-0", "0001", "Z-CORP TECNOLOGIA & SISTEMAS S.A.", "12.345.678/0001-90",
-        "RESIDENTE (BR)", "ANALITICA", 500000, "2026-01-02", true
+        "1042-0", "0001", "Z-CORP TECHNOLOGY & SYSTEMS INC.", "12.345.678/0001-90",
+        "RESIDENT (BR)", "ANALYTICAL", 500000, "2026-01-02", true
     });
     accounts_.push_back(ClientAccount{
         "2400-8", "0001", "GLOBAL NET HOLDINGS LTD (RDE/ROF)", "ROF-998241-EX",
-        "DOMICILIADO EXTERIOR (PCAM240)", "ANALITICA", 1200000, "2026-01-05", true
+        "NON-RESIDENT FOREIGN (PCAM240)", "ANALYTICAL", 1200000, "2026-01-05", true
     });
     accounts_.push_back(ClientAccount{
-        "3010-5", "0001", "ACME SUPPLIES & LOGISTICA LTDA", "45.987.123/0001-11",
-        "RESIDENTE (BR)", "ANALITICA", 250000, "2026-01-10", true
+        "3010-5", "0001", "ACME SUPPLIES & LOGISTICS LLC", "45.987.123/0001-11",
+        "RESIDENT (BR)", "ANALYTICAL", 250000, "2026-01-10", true
     });
     accounts_.push_back(ClientAccount{
-        "4055-2", "0001", "CARLOS EDUARDO MEIRELLES (PF)", "381.902.448-00",
-        "RESIDENTE (BR)", "ANALITICA", 85000, "2026-01-12", true
+        "4055-2", "0001", "CARLOS EDUARDO MEIRELLES (INDIV.)", "381.902.448-00",
+        "RESIDENT (BR)", "ANALYTICAL", 85000, "2026-01-12", true
     });
     accounts_.push_back(ClientAccount{
-        "0001-X", "0001", "CAIXA CENTRAL / CONTA SINTETICA DE COMPENSACAO", "00.000.000/0001-91",
-        "CONTA SINTETICA (TESOURARIA)", "SINTETICA", 0, "2026-01-01", true
+        "0001-X", "0001", "CENTRAL VAULT / SYNTHETIC CLEARING ACCOUNT", "00.000.000/0001-91",
+        "SYNTHETIC ACCOUNT (TREASURY)", "SYNTHETIC", 0, "2026-01-01", true
     });
 
     auto add_seed = [&](std::string date, std::string time, std::string acc, std::string counter,
@@ -950,21 +950,21 @@ void LedgerEngine::seed_demo_data() {
         });
     };
 
-    add_seed("2026-01-15", "09:15:22", "1042-0", "", "DEB200", "01", "OFFICE RENT - JAN (ALUGUEL SEDE)", 120000, 0, 0, EntryType::Debit, EntryStatus::Posted);
-    add_seed("2026-01-18", "10:40:11", "3010-5", "", "DEP100", "01", "ACME SUPPLIES INC. - DEPOSITO EM ESPECIE", 0, 45025, 0, EntryType::Credit, EntryStatus::Posted);
-    add_seed("2026-01-22", "14:05:49", "1042-0", "", "DEP100", "01", "CLIENT PAYMENT: Z-CORP (LIQUIDACAO FATURA)", 0, 350000, 0, EntryType::Credit, EntryStatus::Posted);
-    add_seed("2026-01-25", "11:20:05", "1042-0", "", "DEB200", "01", "UTILITIES - ELECTRIC (ENERGIA ELETRICA)", 21015, 0, 0, EntryType::Debit, EntryStatus::Posted);
-    add_seed("2026-02-01", "16:12:30", "1042-0", "", "DEP100", "01", "CONSULTING FEES - RECEBIMENTO SERVICOS", 0, 120000, 0, EntryType::Credit, EntryStatus::Posted);
-    add_seed("2026-02-03", "09:50:00", "1042-0", "", "SAQ210", "01", "PETTY CASH REPLENISH (SUPRIMENTO CAIXA)", 7500, 0, 0, EntryType::Debit, EntryStatus::Posted);
+    add_seed("2026-01-15", "09:15:22", "1042-0", "", "DEB200", "01", "OFFICE RENT - JAN (HQ LEASE)", 120000, 0, 0, EntryType::Debit, EntryStatus::Posted);
+    add_seed("2026-01-18", "10:40:11", "3010-5", "", "DEP100", "01", "ACME SUPPLIES INC. - CASH DEPOSIT", 0, 45025, 0, EntryType::Credit, EntryStatus::Posted);
+    add_seed("2026-01-22", "14:05:49", "1042-0", "", "DEP100", "01", "CLIENT PAYMENT: Z-CORP (INVOICE SETTLEMENT)", 0, 350000, 0, EntryType::Credit, EntryStatus::Posted);
+    add_seed("2026-01-25", "11:20:05", "1042-0", "", "DEB200", "01", "UTILITIES - ELECTRIC POWER BILL", 21015, 0, 0, EntryType::Debit, EntryStatus::Posted);
+    add_seed("2026-02-01", "16:12:30", "1042-0", "", "DEP100", "01", "CONSULTING FEES - SERVICE RECEIPT", 0, 120000, 0, EntryType::Credit, EntryStatus::Posted);
+    add_seed("2026-02-03", "09:50:00", "1042-0", "", "SAQ210", "01", "PETTY CASH REPLENISHMENT", 7500, 0, 0, EntryType::Debit, EntryStatus::Posted);
     add_seed("2026-02-05", "13:33:18", "1042-0", "", "DEB200", "01", "SOFTWARE SUBSCRIPTION - MAINFRAME LICENSE", 15000, 0, 0, EntryType::Debit, EntryStatus::Posted);
-    add_seed("2026-02-10", "15:10:42", "2400-8", "", "PCAM240", "46", "TIR TIPO 2 (REMESSA) - CREDITO C/C NAO-RESIDENTE", 0, 850000, 0, EntryType::Credit, EntryStatus::Posted);
-    add_seed("2026-02-12", "15:45:09", "2400-8", "", "PCAM240", "46", "TIR TIPO 1 (INGRESSO) - CONV. INVESTIMENTO RDE/ROF", 850000, 0, 1049, EntryType::Debit, EntryStatus::Posted);
-    add_seed("2026-02-14", "10:05:19", "3010-5", "", "DEP100", "01", "REFUND: OVERPAYMENT (ESTORNO DE COBRANCA)", 0, 12550, 0, EntryType::Credit, EntryStatus::Posted);
-    add_seed("2026-02-15", "11:18:00", "1042-0", "4055-2", "TRF300", "01", "PAYROLL BATCH #04 - TRANSF. SALARIO DIRETORIA", 540000, 0, 1053, EntryType::Transfer, EntryStatus::Posted);
-    add_seed("2026-02-15", "11:18:00", "4055-2", "1042-0", "TRF300", "01", "PAYROLL BATCH #04 - CREDITO SALARIO RECEBIDO", 0, 540000, 1052, EntryType::Transfer, EntryStatus::Posted);
-    add_seed("2026-02-16", "16:00:00", "1042-0", "", "PESP580", "11", "TAX WITHHOLDING / TARIFA BANCARIA CADASTRO", 110000, 0, 0, EntryType::Fee, EntryStatus::Unposted);
-    add_seed("2026-02-20", "17:22:10", "4055-2", "", "DEP100", "01", "DIVIDEND PAYOUT - CREDITO DIVIDENDOS", 0, 80000, 0, EntryType::Credit, EntryStatus::Unposted);
-    add_seed("2026-02-22", "12:04:55", "3010-5", "", "DEB200", "01", "COURIER SERVICES - REMESSA MALOTE", 2500, 0, 0, EntryType::Debit, EntryStatus::Unposted);
+    add_seed("2026-02-10", "15:10:42", "2400-8", "", "PCAM240", "46", "TIR TYPE 2 (REMITTANCE) - NON-RESIDENT CREDIT", 0, 850000, 0, EntryType::Credit, EntryStatus::Posted);
+    add_seed("2026-02-12", "15:45:09", "2400-8", "", "PCAM240", "46", "TIR TYPE 1 (INFLOW) - RDE/ROF INVESTMENT CONV.", 850000, 0, 1049, EntryType::Debit, EntryStatus::Posted);
+    add_seed("2026-02-14", "10:05:19", "3010-5", "", "DEP100", "01", "REFUND: OVERPAYMENT BILLING ADJUSTMENT", 0, 12550, 0, EntryType::Credit, EntryStatus::Posted);
+    add_seed("2026-02-15", "11:18:00", "1042-0", "4055-2", "TRF300", "01", "PAYROLL BATCH #04 - EXECUTIVE SALARY TRANSFER", 540000, 0, 1053, EntryType::Transfer, EntryStatus::Posted);
+    add_seed("2026-02-15", "11:18:00", "4055-2", "1042-0", "TRF300", "01", "PAYROLL BATCH #04 - SALARY CREDIT RECEIVED", 0, 540000, 1052, EntryType::Transfer, EntryStatus::Posted);
+    add_seed("2026-02-16", "16:00:00", "1042-0", "", "PESP580", "11", "TAX WITHHOLDING / ACCOUNT REGISTRATION FEE", 110000, 0, 0, EntryType::Fee, EntryStatus::Unposted);
+    add_seed("2026-02-20", "17:22:10", "4055-2", "", "DEP100", "01", "DIVIDEND PAYOUT - SHAREHOLDER CREDIT", 0, 80000, 0, EntryType::Credit, EntryStatus::Unposted);
+    add_seed("2026-02-22", "12:04:55", "3010-5", "", "DEB200", "01", "COURIER SERVICES - DOCUMENT DISPATCH", 2500, 0, 0, EntryType::Debit, EntryStatus::Unposted);
     rebuild_indexes();
 }
 
@@ -999,12 +999,12 @@ std::optional<ClientAccount> LedgerEngine::find_account_fuzzy(std::string_view p
 bool LedgerEngine::upsert_account(const ClientAccount& account, std::string& out_error) {
     std::string acc_num = to_upper(trim(account.account_number));
     if (acc_num.empty()) {
-        out_error = "NUMERO DA CONTA OBRIGATORIO.";
+        out_error = "ACCOUNT NUMBER IS REQUIRED.";
         return false;
     }
     std::string name = to_upper(trim(account.name));
     if (name.empty()) {
-        out_error = "NOME / RAZAO SOCIAL DO CLIENTE OBRIGATORIO.";
+        out_error = "ACCOUNT HOLDER / LEGAL ENTITY NAME IS REQUIRED.";
         return false;
     }
 
@@ -1013,7 +1013,7 @@ bool LedgerEngine::upsert_account(const ClientAccount& account, std::string& out
             existing.agency = account.agency.empty() ? "0001" : to_upper(trim(account.agency));
             existing.name = name;
             existing.document = to_upper(trim(account.document));
-            existing.residence = account.residence.empty() ? "RESIDENTE (BR)" : to_upper(trim(account.residence));
+            existing.residence = account.residence.empty() ? "RESIDENT (BR)" : to_upper(trim(account.residence));
             if (!account.account_class.empty()) existing.account_class = to_upper(trim(account.account_class));
             existing.opening_balance_cents = account.opening_balance_cents;
             existing.active = account.active;
@@ -1027,8 +1027,8 @@ bool LedgerEngine::upsert_account(const ClientAccount& account, std::string& out
     created.agency = account.agency.empty() ? "0001" : to_upper(trim(account.agency));
     created.name = name;
     created.document = to_upper(trim(account.document));
-    created.residence = account.residence.empty() ? "RESIDENTE (BR)" : to_upper(trim(account.residence));
-    created.account_class = account.account_class.empty() ? "ANALITICA" : to_upper(trim(account.account_class));
+    created.residence = account.residence.empty() ? "RESIDENT (BR)" : to_upper(trim(account.residence));
+    created.account_class = account.account_class.empty() ? "ANALYTICAL" : to_upper(trim(account.account_class));
     if (created.created_date.empty()) {
         created.created_date = current_iso_date();
     }
@@ -1051,16 +1051,16 @@ bool LedgerEngine::record_deposit(
 ) {
     auto acc = find_account_fuzzy(account_number);
     if (!acc) {
-        out_error = "CONTA CORRENTE '" + std::string(account_number) + "' NAO ENCONTRADA NO CADASTRO.";
+        out_error = "CHECKING ACCOUNT '" + std::string(account_number) + "' NOT FOUND IN REGISTRY.";
         return false;
     }
     if (amount_cents <= 0) {
-        out_error = "VALOR DO DEPOSITO/CREDITO DEVE SER MAIOR QUE ZERO.";
+        out_error = "DEPOSIT/CREDIT AMOUNT MUST BE GREATER THAN ZERO.";
         return false;
     }
     auto norm_date = normalize_date(date);
     if (!norm_date || norm_date->empty()) {
-        out_error = "DATA INVALIDA. USE DD/MM/AAAA OU AAAA-MM-DD.";
+        out_error = "INVALID DATE. USE DD/MM/YYYY OR YYYY-MM-DD.";
         return false;
     }
 
@@ -1071,7 +1071,7 @@ bool LedgerEngine::record_deposit(
     entry.account_number = acc->account_number;
     entry.transaction_code = tx_code.empty() ? "DEP100" : to_upper(trim(tx_code));
     entry.group_code = group_code.empty() ? "01" : to_upper(trim(group_code));
-    entry.description = description.empty() ? "DEPOSITO EM CONTA CORRENTE" : to_upper(trim(description));
+    entry.description = description.empty() ? "CHECKING ACCOUNT DEPOSIT" : to_upper(trim(description));
     entry.debit_cents = 0;
     entry.credit_cents = amount_cents;
     entry.linked_entry_id = linked_id;
@@ -1098,23 +1098,23 @@ bool LedgerEngine::record_withdrawal(
 ) {
     auto acc = find_account_fuzzy(account_number);
     if (!acc) {
-        out_error = "CONTA CORRENTE '" + std::string(account_number) + "' NAO ENCONTRADA NO CADASTRO.";
+        out_error = "CHECKING ACCOUNT '" + std::string(account_number) + "' NOT FOUND IN REGISTRY.";
         return false;
     }
     if (amount_cents <= 0) {
-        out_error = "VALOR DO SAQUE/DEBITO DEVE SER MAIOR QUE ZERO.";
+        out_error = "WITHDRAWAL/DEBIT AMOUNT MUST BE GREATER THAN ZERO.";
         return false;
     }
     auto norm_date = normalize_date(date);
     if (!norm_date || norm_date->empty()) {
-        out_error = "DATA INVALIDA. USE DD/MM/AAAA OU AAAA-MM-DD.";
+        out_error = "INVALID DATE. USE DD/MM/YYYY OR YYYY-MM-DD.";
         return false;
     }
 
     std::string grp = group_code.empty() ? "01" : to_upper(trim(group_code));
     if (grp == "46") {
         if (linked_id <= 0) {
-            out_error = "BACEN PCAM240 (GRUPO 46): EXIGIDA VINCULACAO AO ID# DO LANCAMENTO TIPO 2 (REMESSA/CREDITO).";
+            out_error = "BACEN PCAM240 (GROUP 46): LINKAGE TO TYPE 2 (REMITTANCE/CREDIT) ENTRY ID# IS REQUIRED.";
             return false;
         }
         const LedgerEntry* linked_ptr = nullptr;
@@ -1129,12 +1129,12 @@ bool LedgerEngine::record_withdrawal(
             }
         }
         if (!linked_ptr) {
-            out_error = "BACEN PCAM240: LANCAMENTO VINCULADO ID# " + std::to_string(linked_id) + " NAO LOCALIZADO.";
+            out_error = "BACEN PCAM240: LINKED ENTRY ID# " + std::to_string(linked_id) + " NOT FOUND.";
             return false;
         }
         if (linked_ptr->credit_cents != amount_cents) {
-            out_error = "BACEN PCAM240: VALOR DO DEBITO (" + format_currency(amount_cents, true) +
-                        ") DIVERGE DO LANCAMENTO TIPO 2 VINCULADO (" + format_currency(linked_ptr->credit_cents, true) + ").";
+            out_error = "BACEN PCAM240: DEBIT AMOUNT (" + format_currency(amount_cents, true) +
+                        ") DOES NOT MATCH LINKED TYPE 2 ENTRY (" + format_currency(linked_ptr->credit_cents, true) + ").";
             return false;
         }
     }
@@ -1146,7 +1146,7 @@ bool LedgerEngine::record_withdrawal(
     entry.account_number = acc->account_number;
     entry.transaction_code = tx_code.empty() ? "DEB200" : to_upper(trim(tx_code));
     entry.group_code = grp;
-    entry.description = description.empty() ? "SAQUE / DEBITO EM CONTA" : to_upper(trim(description));
+    entry.description = description.empty() ? "CHECKING ACCOUNT WITHDRAWAL / DEBIT" : to_upper(trim(description));
     entry.debit_cents = amount_cents;
     entry.credit_cents = 0;
     entry.linked_entry_id = linked_id;
@@ -1174,25 +1174,25 @@ bool LedgerEngine::record_transfer(
 ) {
     auto from_acc = find_account_fuzzy(from_account);
     if (!from_acc) {
-        out_error = "CONTA DE ORIGEM (DEBITO) NAO ENCONTRADA.";
+        out_error = "SOURCE ACCOUNT (DEBIT) NOT FOUND.";
         return false;
     }
     auto to_acc = find_account_fuzzy(to_account);
     if (!to_acc) {
-        out_error = "CONTA DE DESTINO (CREDITO) NAO ENCONTRADA.";
+        out_error = "DESTINATION ACCOUNT (CREDIT) NOT FOUND.";
         return false;
     }
     if (from_acc->account_number == to_acc->account_number) {
-        out_error = "CONTA DE ORIGEM E DESTINO NAO PODEM SER IGUAIS.";
+        out_error = "SOURCE AND DESTINATION ACCOUNTS CANNOT BE THE SAME.";
         return false;
     }
     if (amount_cents <= 0) {
-        out_error = "VALOR DA TRANSFERENCIA DEVE SER MAIOR QUE ZERO.";
+        out_error = "TRANSFER AMOUNT MUST BE GREATER THAN ZERO.";
         return false;
     }
     auto norm_date = normalize_date(date);
     if (!norm_date || norm_date->empty()) {
-        out_error = "DATA INVALIDA. USE DD/MM/AAAA OU AAAA-MM-DD.";
+        out_error = "INVALID DATE. USE DD/MM/YYYY OR YYYY-MM-DD.";
         return false;
     }
 
@@ -1201,7 +1201,7 @@ bool LedgerEngine::record_transfer(
     std::string now_time = current_time_str();
     std::string code = tx_code.empty() ? "TRF300" : to_upper(trim(tx_code));
     std::string grp = group_code.empty() ? "01" : to_upper(trim(group_code));
-    std::string base_desc = description.empty() ? "TRANSFERENCIA ENTRE CONTAS" : to_upper(trim(description));
+    std::string base_desc = description.empty() ? "INTER-ACCOUNT TRANSFER" : to_upper(trim(description));
 
     LedgerEntry deb;
     deb.id = id_deb;
@@ -1211,7 +1211,7 @@ bool LedgerEngine::record_transfer(
     deb.counterpart_account = to_acc->account_number;
     deb.transaction_code = code;
     deb.group_code = grp;
-    deb.description = base_desc + " -> C/C " + to_acc->account_number;
+    deb.description = base_desc + " -> ACCT " + to_acc->account_number;
     deb.debit_cents = amount_cents;
     deb.credit_cents = 0;
     deb.linked_entry_id = id_cred;
@@ -1226,7 +1226,7 @@ bool LedgerEngine::record_transfer(
     cred.counterpart_account = from_acc->account_number;
     cred.transaction_code = code;
     cred.group_code = grp;
-    cred.description = base_desc + " <- C/C " + from_acc->account_number;
+    cred.description = base_desc + " <- ACCT " + from_acc->account_number;
     cred.debit_cents = 0;
     cred.credit_cents = amount_cents;
     cred.linked_entry_id = id_deb;
@@ -1252,25 +1252,25 @@ bool LedgerEngine::execute_quick_entry_command(
 ) {
     auto tokens = tokenize_command(command_line);
     if (tokens.empty()) {
-        out_message = "COMANDO VAZIO. EX: DEB 1042 1200.00 \"ALUGUEL\" OU CRED 1042 500.00 \"DEPOSITO\"";
+        out_message = "EMPTY COMMAND. E.G.: DEB 1042 1200.00 \"RENT\" OR CRED 1042 500.00 \"DEPOSIT\"";
         return false;
     }
 
     std::string verb = to_upper(tokens[0]);
     std::string today = current_iso_date();
 
-    // Transfer syntax: TRF <origem> <destino> <valor> [descricao...]
-    if (verb == "TRF" || verb == "TIR" || verb == "TRANSF") {
+    // Transfer syntax: TRF <from> <to> <amount> [description...]
+    if (verb == "TRF" || verb == "TIR" || verb == "TRANSF" || verb == "TRANSFER") {
         if (tokens.size() < 4) {
-            out_message = "SINTAXE TRF: TRF <CONTA_ORIGEM> <CONTA_DESTINO> <VALOR> \"HISTORICO\"";
+            out_message = "TRF SYNTAX: TRF <FROM_ACCT> <TO_ACCT> <AMOUNT> \"DESCRIPTION\"";
             return false;
         }
         auto cents = parse_amount_input(tokens[3]);
         if (!cents) {
-            out_message = "VALOR INVALIDO NO COMANDO TRF: '" + tokens[3] + "'";
+            out_message = "INVALID AMOUNT IN TRF COMMAND: '" + tokens[3] + "'";
             return false;
         }
-        std::string desc = "TRANSFERENCIA RAPIDA";
+        std::string desc = "QUICK TRANSFER";
         if (tokens.size() >= 5) {
             desc.clear();
             for (size_t i = 4; i < tokens.size(); ++i) {
@@ -1285,23 +1285,23 @@ bool LedgerEngine::execute_quick_entry_command(
             return false;
         }
         if (out_created_id) *out_created_id = did;
-        out_message = "TRANSFERENCIA PARTIDAS DOBRADAS (ID#" + std::to_string(did) + "/#" + std::to_string(cid) +
-                      ") DE " + format_currency(*cents, true) + " REGISTRADA!";
+        out_message = "DOUBLE-ENTRY TRANSFER (ID#" + std::to_string(did) + "/#" + std::to_string(cid) +
+                      ") OF " + format_currency(*cents, true) + " RECORDED!";
         return true;
     }
 
     // Deposit/Credit or Withdrawal/Debit syntax:
-    // DEB <conta> <valor> [descricao...]  OR  DEB <valor> [descricao...] (using default_account)
-    bool is_debit = (verb == "DEB" || verb == "DEBITO" || verb == "SAQ" || verb == "SAQUE" || verb == "PAG");
-    bool is_credit = (verb == "CRED" || verb == "CREDITO" || verb == "DEP" || verb == "DEPOSITO" || verb == "REC");
+    // DEB <acct> <amount> [description...]  OR  DEB <amount> [description...] (using default_account)
+    bool is_debit = (verb == "DEB" || verb == "DEBIT" || verb == "WITHDRAW" || verb == "WDR" || verb == "PAY" || verb == "DEBITO" || verb == "SAQ");
+    bool is_credit = (verb == "CRED" || verb == "CREDIT" || verb == "DEP" || verb == "DEPOSIT" || verb == "REC" || verb == "CREDITO");
 
     if (!is_debit && !is_credit) {
-        out_message = "OPERACAO DESCONHECIDA '" + verb + "'. USE: DEB, CRED, DEP, SAQ OU TRF.";
+        out_message = "UNKNOWN OPERATION '" + verb + "'. USE: DEB, CRED, DEP, WDR OR TRF.";
         return false;
     }
 
     if (tokens.size() < 2) {
-        out_message = "SINTAXE: " + verb + " <CONTA> <VALOR> \"HISTORICO\"";
+        out_message = "SYNTAX: " + verb + " <ACCOUNT> <AMOUNT> \"DESCRIPTION\"";
         return false;
     }
 
@@ -1320,7 +1320,7 @@ bool LedgerEngine::execute_quick_entry_command(
         amt_token = tokens[1];
         desc_start_idx = 2;
     } else if (maybe_acc) {
-        out_message = "FALTA INFORMAR O VALOR! EX: " + verb + " " + maybe_acc->account_number + " 1200.00 \"HISTORICO\"";
+        out_message = "MISSING AMOUNT! E.G.: " + verb + " " + maybe_acc->account_number + " 1200.00 \"DESCRIPTION\"";
         return false;
     } else {
         acc_token = tokens[1];
@@ -1330,7 +1330,7 @@ bool LedgerEngine::execute_quick_entry_command(
 
     auto cents = parse_amount_input(amt_token);
     if (!cents) {
-        out_message = "VALOR MONETARIO INVALIDO: '" + amt_token + "'. EX: 1200.00";
+        out_message = "INVALID MONETARY AMOUNT: '" + amt_token + "'. E.G.: 1200.00";
         return false;
     }
 
@@ -1340,7 +1340,7 @@ bool LedgerEngine::execute_quick_entry_command(
         desc.append(tokens[i]);
     }
     if (desc.empty()) {
-        desc = is_debit ? "LANCAMENTO RAPIDO A DEBITO" : "LANCAMENTO RAPIDO A CREDITO";
+        desc = is_debit ? "QUICK DEBIT ENTRY" : "QUICK CREDIT ENTRY";
     }
 
     int64_t new_id = 0;
@@ -1358,8 +1358,8 @@ bool LedgerEngine::execute_quick_entry_command(
     }
 
     if (out_created_id) *out_created_id = new_id;
-    out_message = (is_debit ? "DEBITO" : "CREDITO") + std::string(" ID# ") + std::to_string(new_id) +
-                  " [C/C " + acc_token + "] " + format_currency(*cents, true) + " INSERIDO EM TEMPO REAL!";
+    out_message = (is_debit ? "DEBIT" : "CREDIT") + std::string(" ID# ") + std::to_string(new_id) +
+                  " [ACCT " + acc_token + "] " + format_currency(*cents, true) + " RECORDED IN REAL TIME!";
     return true;
 }
 
@@ -1368,11 +1368,11 @@ bool LedgerEngine::delete_unposted_entry(int64_t entry_id, std::string& out_erro
         return e.id == entry_id;
     });
     if (it == entries_.end()) {
-        out_error = "LANCAMENTO ID# " + std::to_string(entry_id) + " NAO ENCONTRADO.";
+        out_error = "ENTRY ID# " + std::to_string(entry_id) + " NOT FOUND.";
         return false;
     }
     if (it->status == EntryStatus::Posted) {
-        out_error = "LANCAMENTO ID# " + std::to_string(entry_id) + " JA POSTADO NO RAZAO! USE ESTORNO (CONTRAPARTIDA).";
+        out_error = "ENTRY ID# " + std::to_string(entry_id) + " IS ALREADY POSTED! USE REVERSAL (COUNTERPART ENTRY).";
         return false;
     }
 
@@ -1415,17 +1415,17 @@ bool LedgerEngine::post_all_unposted_strict(std::string_view account_filter, siz
     auto audit = audit_unposted_batch(account_filter);
 
     if (audit.unposted_count == 0) {
-        out_error = "NENHUM LANCAMENTO PENDENTE (UNPOSTED) NO LOTE ATUAL.";
+        out_error = "NO PENDING (UNPOSTED) ENTRIES IN THE CURRENT BATCH.";
         return false;
     }
 
     // Strict Double-Entry Verification: Total Unposted Debits MUST equal Total Unposted Credits!
     if (audit.unposted_debits_cents != audit.unposted_credits_cents) {
         std::ostringstream oss;
-        oss << "VIOLACAO DE PARTIDAS DOBRADAS NO LOTE! "
-            << "DEBITOS LOTE: " << format_currency(audit.unposted_debits_cents, true)
-            << " != CREDITOS LOTE: " << format_currency(audit.unposted_credits_cents, true)
-            << " (DIFERENCA: " << format_signed_currency(audit.discrepancy_cents, true) << ").";
+        oss << "DOUBLE-ENTRY VIOLATION IN BATCH! "
+            << "BATCH DEBITS: " << format_currency(audit.unposted_debits_cents, true)
+            << " != BATCH CREDITS: " << format_currency(audit.unposted_credits_cents, true)
+            << " (DIFF: " << format_signed_currency(audit.discrepancy_cents, true) << ").";
         out_error = oss.str();
         return false;
     }
@@ -1450,11 +1450,11 @@ bool LedgerEngine::post_all_unposted_strict(std::string_view account_filter, siz
 bool LedgerEngine::create_balancing_counterpart_entry(std::string_view account_filter, std::string& out_message, int64_t* out_id) {
     auto audit = audit_unposted_batch(account_filter);
     if (audit.unposted_count == 0) {
-        out_message = "NAO HA LOTE PENDENTE PARA EQUILIBRAR.";
+        out_message = "NO PENDING BATCH TO BALANCE.";
         return false;
     }
     if (audit.discrepancy_cents == 0) {
-        out_message = "O LOTE ATUAL JA ESTA PERFEITAMENTE EQUILIBRADO (DEBITO == CREDITO).";
+        out_message = "CURRENT BATCH IS ALREADY PERFECTLY BALANCED (DEBITS == CREDITS).";
         return true;
     }
 
@@ -1462,8 +1462,8 @@ bool LedgerEngine::create_balancing_counterpart_entry(std::string_view account_f
     if (!find_account("0001-X")) {
         std::string dummy_err;
         upsert_account(ClientAccount{
-            "0001-X", "0001", "CAIXA CENTRAL / CONTA SINTETICA DE COMPENSACAO",
-            "00.000.000/0001-91", "CONTA SINTETICA (TESOURARIA)", "SINTETICA", 0, current_iso_date(), true
+            "0001-X", "0001", "CENTRAL VAULT / SYNTHETIC CLEARING ACCOUNT",
+            "00.000.000/0001-91", "SYNTHETIC ACCOUNT (TREASURY)", "SYNTHETIC", 0, current_iso_date(), true
         }, dummy_err);
     }
 
@@ -1486,21 +1486,21 @@ bool LedgerEngine::create_balancing_counterpart_entry(std::string_view account_f
         bal.debit_cents = audit.discrepancy_cents;
         bal.credit_cents = 0;
         bal.type = EntryType::Debit;
-        bal.description = "CONTRAPARTIDA AUTOMATICA CAIXA CENTRAL (PARTIDAS DOBRADAS)";
+        bal.description = "AUTO CLEARING COUNTERPART CENTRAL VAULT (DOUBLE-ENTRY)";
     } else {
         // Debits > Credits: we need a balancing Credit of `-discrepancy_cents`
         bal.debit_cents = 0;
         bal.credit_cents = -audit.discrepancy_cents;
         bal.type = EntryType::Credit;
-        bal.description = "SUPRIMENTOCONTRAPARTIDA CAIXA CENTRAL (PARTIDAS DOBRADAS)";
+        bal.description = "AUTO FUNDING COUNTERPART CENTRAL VAULT (DOUBLE-ENTRY)";
     }
 
     if (out_id) *out_id = bal.id;
     entries_.push_back(std::move(bal));
     save();
 
-    out_message = "CONTRAPARTIDA CONTABIL GERADA NA CONTA " + target_acc +
-                  "! LOTE AGORA TEM DEBITOS == CREDITOS (TECLE [F7] PARA EFETIVAR).";
+    out_message = "ACCOUNTING COUNTERPART CREATED ON ACCOUNT " + target_acc +
+                  "! BATCH NOW HAS DEBITS == CREDITS (PRESS [F7] TO POST).";
     return true;
 }
 
@@ -1513,11 +1513,11 @@ bool LedgerEngine::reverse_posted_entry(int64_t entry_id, std::string_view rever
         }
     }
     if (!orig) {
-        out_error = "LANCAMENTO ID# " + std::to_string(entry_id) + " NAO ENCONTRADO.";
+        out_error = "ENTRY ID# " + std::to_string(entry_id) + " NOT FOUND.";
         return false;
     }
     if (orig->status != EntryStatus::Posted) {
-        out_error = "LANCAMENTO AINDA NAO POSTADO (UNPOSTED). USE [F4] DEL PARA EXCLUIR.";
+        out_error = "ENTRY NOT YET POSTED (UNPOSTED). USE [F4] DEL TO DELETE.";
         return false;
     }
 
@@ -1532,7 +1532,7 @@ bool LedgerEngine::reverse_posted_entry(int64_t entry_id, std::string_view rever
     rev.counterpart_account = orig->counterpart_account;
     rev.transaction_code = "EST999";
     rev.group_code = orig->group_code;
-    rev.description = "ESTORNO LANC. #" + std::to_string(orig->id) + " (" + orig->description.substr(0, 22) + ")";
+    rev.description = "REVERSAL ENTRY #" + std::to_string(orig->id) + " (" + orig->description.substr(0, 22) + ")";
     rev.debit_cents = orig->credit_cents;
     rev.credit_cents = orig->debit_cents;
     rev.linked_entry_id = orig->id;
@@ -1556,12 +1556,14 @@ std::pair<std::vector<StatementRow>, StatementSummary> LedgerEngine::query_state
 
     auto matches_account_scope = [&](std::string_view acc_num) -> bool {
         if (acc_filter.empty()) return true;
-        if (acc_filter == "@SINTETICA" || acc_filter == "@ANALITICA") {
+        if (acc_filter == "@SYNTHETIC" || acc_filter == "@ANALYTICAL" ||
+            acc_filter == "@SINTETICA" || acc_filter == "@ANALITICA") {
+            bool want_synth = (acc_filter == "@SYNTHETIC" || acc_filter == "@SINTETICA");
             auto acc_obj = find_account(acc_num);
-            if (!acc_obj) return acc_filter == "@ANALITICA";
+            if (!acc_obj) return !want_synth;
             std::string cls = to_upper(acc_obj->account_class);
-            if (acc_filter == "@SINTETICA") return cls == "SINTETICA";
-            return cls != "SINTETICA";
+            bool is_synth = (cls == "SYNTHETIC" || cls == "SINTETICA");
+            return want_synth ? is_synth : !is_synth;
         }
         return to_upper(acc_num) == acc_filter;
     };
