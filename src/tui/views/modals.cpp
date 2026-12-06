@@ -22,14 +22,14 @@ void JMoneyApp::render_active_modal(ScreenBuffer& buf, const ThemePalette& pal) 
         Style m_bold{pal.modal_fg, pal.modal_bg, true};
         buf.draw_ascii_box(mx, my, mw, mh, m_bold, m_fill, true);
 
-        std::string hdr = "| !!!!!!!!!!!!!!!!!!! " + alert_title_ + " !!!!!!!!!!!!!!!!!!! |";
+        std::string hdr = "| !!!!!!!!!!!!!!!!!!! " + alert_.title + " !!!!!!!!!!!!!!!!!!! |";
         buf.put_text(mx + 2, my + 1, hdr, m_bold, mw - 4);
 
-        buf.put_text(mx + 3, my + 3, alert_line1_, m_bold, mw - 6);
+        buf.put_text(mx + 3, my + 3, alert_.line1, m_bold, mw - 6);
         buf.put_text(mx + 3, my + 4, "TRACING LEDGER INTEGRITY SIGNAL... DONE.", m_fill, mw - 6);
         buf.put_text(mx + 3, my + 5, "LOCATION: JMONEY CORE ENGINE (PROXY LAYER 4)", m_fill, mw - 6);
 
-        buf.put_text(mx + 3, my + 7, alert_line2_, m_bold, mw - 6);
+        buf.put_text(mx + 3, my + 7, alert_.line2, m_bold, mw - 6);
         buf.put_text(mx + 3, my + 8, "[ EMERGENCY AUDIT LOCKDOWN: ACTIVE ]", m_bold, mw - 6);
 
         buf.put_text(mx + 3, my + 10, "COUNTERMEASURES:", m_bold);
@@ -56,7 +56,7 @@ void JMoneyApp::render_active_modal(ScreenBuffer& buf, const ThemePalette& pal) 
         buf.draw_hline_single(mx, my + 2, mw, box_st, true);
 
         auto draw_f = [&](int idx, int y, const char* lbl, const std::string& val, const char* hint) {
-            bool act = (filter_field_idx_ == idx);
+            bool act = (filter_modal_.field_idx == idx);
             buf.put_text(mx + 3, y, lbl, txt_st);
             std::string v = val + (act ? "_" : "");
             v = pad_or_trunc(v, 18);
@@ -64,14 +64,14 @@ void JMoneyApp::render_active_modal(ScreenBuffer& buf, const ThemePalette& pal) 
             buf.put_text(mx + 50, y, hint, txt_st);
         };
 
-        draw_f(0, my + 4,  "Start Date (From) ........:", filter_start_input_, "(DD/MM/YYYY or blank)");
-        draw_f(1, my + 6,  "End Date (To) ............:", filter_end_input_, "(DD/MM/YYYY or blank)");
-        draw_f(2, my + 8,  "BACEN Group / Cost Ctr ...:", filter_group_input_, "(01=Cash, 46=TIR, 11=Fee)");
-        draw_f(3, my + 10, "Text / Code Search .......:", filter_query_input_, "(E.g.: PCAM240, RENT)");
+        draw_f(0, my + 4,  "Start Date (From) ........:", filter_modal_.start_input, "(DD/MM/YYYY or blank)");
+        draw_f(1, my + 6,  "End Date (To) ............:", filter_modal_.end_input, "(DD/MM/YYYY or blank)");
+        draw_f(2, my + 8,  "BACEN Group / Cost Ctr ...:", filter_modal_.group_input, "(01=Cash, 46=TIR, 11=Fee)");
+        draw_f(3, my + 10, "Text / Code Search .......:", filter_modal_.query_input, "(E.g.: PCAM240, RENT)");
 
-        bool act4 = (filter_field_idx_ == 4);
+        bool act4 = (filter_modal_.field_idx == 4);
         buf.put_text(mx + 3, my + 12, "Posted Entries Only ......:", txt_st);
-        std::string chk = filter_posted_only_ ? "[X] POSTED ONLY" : "[ ] ALL (INCLUDES BATCH)";
+        std::string chk = filter_modal_.posted_only ? "[X] POSTED ONLY" : "[ ] ALL (INCLUDES BATCH)";
         buf.put_text(mx + 30, my + 12, chk, act4 ? sel_st : box_st);
 
         buf.draw_hline_single(mx, my + 14, mw, box_st, true);
@@ -95,7 +95,7 @@ void JMoneyApp::render_active_modal(ScreenBuffer& buf, const ThemePalette& pal) 
         buf.draw_hline_single(mx, my + 2, mw, box_st, true);
 
         auto draw_qf = [&](int idx, int y, const char* lbl, const std::string& val, size_t fwidth, const char* hint) {
-            bool act = (quick_field_idx_ == idx);
+            bool act = (quick_.field_idx == idx);
             buf.put_text(mx + 3, y, lbl, txt_st);
             std::string v = val + (act ? "_" : "");
             v = pad_or_trunc(v, fwidth);
@@ -105,22 +105,22 @@ void JMoneyApp::render_active_modal(ScreenBuffer& buf, const ThemePalette& pal) 
             }
         };
 
-        draw_qf(0, my + 4, "Direct CLI Command ......:", quick_prompt_line_, 42, "");
+        draw_qf(0, my + 4, "Direct CLI Command ......:", quick_.prompt_line, 42, "");
         buf.put_text(mx + 5, my + 5, "E.g.: DEB 1042 1200.00 \"RENT\"  or  TRF 1042 3010 500.00 \"WIRE\"", txt_st);
 
-        bool act_t = (quick_field_idx_ == 1);
+        bool act_t = (quick_.field_idx == 1);
         buf.put_text(mx + 3, my + 7, "Operation (Space toggles):", txt_st);
-        std::string t_str = (quick_type_ == "DEB") ? "[ DEBIT / WITHDRAWAL (DEB200) ]" : "[ CREDIT / DEPOSIT (DEP100) ]";
+        std::string t_str = (quick_.type == "DEB") ? "[ DEBIT / WITHDRAWAL (DEB200) ]" : "[ CREDIT / DEPOSIT (DEP100) ]";
         buf.put_text(mx + 29, my + 7, t_str, act_t ? sel_st : box_st);
 
-        draw_qf(2, my + 9,  "Checking Account ........:", quick_account_, 14, "(E.g.: 1042-0, 2400-8)");
-        draw_qf(3, my + 10, "Monetary Amount .........:", quick_amount_, 14, "(E.g.: 1500.00 or 1500,50)");
-        draw_qf(4, my + 11, "BACEN Group .............:", quick_group_, 6, "(01=Cash, 46=TIR, 11=Fee)");
-        draw_qf(5, my + 12, "Description .............:", quick_desc_, 36, "");
+        draw_qf(2, my + 9,  "Checking Account ........:", quick_.account, 14, "(E.g.: 1042-0, 2400-8)");
+        draw_qf(3, my + 10, "Monetary Amount .........:", quick_.amount, 14, "(E.g.: 1500.00 or 1500,50)");
+        draw_qf(4, my + 11, "BACEN Group .............:", quick_.group, 6, "(01=Cash, 46=TIR, 11=Fee)");
+        draw_qf(5, my + 12, "Description .............:", quick_.desc, 36, "");
 
-        bool act_cp = (quick_field_idx_ == 6);
+        bool act_cp = (quick_.field_idx == 6);
         buf.put_text(mx + 3, my + 14, "Counterpart 0001-X ......:", txt_st);
-        std::string cp_str = quick_auto_counterpart_ ? "[X] AUTO-BALANCE BATCH (DOUBLE-ENTRY)" : "[ ] KEEP BATCH OPEN";
+        std::string cp_str = quick_.auto_counterpart ? "[X] AUTO-BALANCE BATCH (DOUBLE-ENTRY)" : "[ ] KEEP BATCH OPEN";
         buf.put_text(mx + 29, my + 14, cp_str, act_cp ? sel_st : box_st);
 
         buf.draw_hline_single(mx, my + 15, mw, box_st, true);

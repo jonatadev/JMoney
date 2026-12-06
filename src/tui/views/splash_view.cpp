@@ -134,7 +134,7 @@ void JMoneyApp::render_splash_sisbacen(ScreenBuffer& buf, const ThemePalette& pa
     std::string fk_bar = "[ENTER]OPEN  [1..5]SHORTCUT  [B]SYNC BACEN API  [F1]HELP  [F6]ACCTS  [F8]THEME  [F9]LOCKDOWN  [:]CMD  [ESC]EXIT";
     buf.put_text(2, fk_sep_y + 1, fk_bar, bright_st, w - 4);
 
-    if (!command_bar_active_) {
+    if (!cmd_bar_.active) {
         buf.put_text(2, h - 2, "=> " + status_banner_, status_is_error_ ? deb_st : accent_st, w - 4);
     }
     render_sisbacen_status_line(buf, pal, "BOOT-CRT");

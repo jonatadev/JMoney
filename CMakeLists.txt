@@ -14,6 +14,9 @@ set(JMONEY_CORE_SOURCES
     src/domain/bacen_client.cpp
     src/tui/terminal.cpp
     src/tui/app.cpp
+    src/tui/controllers/command_controller.cpp
+    src/tui/controllers/modal_controller.cpp
+    src/tui/controllers/view_controllers.cpp
     src/tui/views/splash_view.cpp
     src/tui/views/ledger_view.cpp
     src/tui/views/sisbacen_form_view.cpp

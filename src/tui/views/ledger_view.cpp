@@ -216,7 +216,7 @@ void JMoneyApp::render_main_ledger(ScreenBuffer& buf, const ThemePalette& pal) {
     buf.put_text(2, fk_sep_y + 1, fk_bar, bright_st, w - 4);
 
     // Status message or command bar on row h - 2 (inside/below frame)
-    if (!command_bar_active_) {
+    if (!cmd_bar_.active) {
         buf.put_text(2, h - 2, "=> " + status_banner_, status_is_error_ ? deb_st : accent_st, w - 4);
     }
     render_sisbacen_status_line(buf, pal, "LEDGER");
