@@ -26,10 +26,47 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure CMake
-        run: cmake -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_TESTS=ON
+        run: cmake -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_TESTS=ON -DJMONEY_BUILD_BENCHMARKS=ON
 
-      - name: Build JMoney and Tests
+      - name: Build JMoney, Tests, and Benchmarks
         run: cmake --build build --parallel
 
       - name: Run CTest Suite
         run: ctest --test-dir build --output-on-failure
+
+  sanitizers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux (ASan + UBSan)
+            flags: "-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+            run_cmd: "ctest --test-dir build-san --output-on-failure"
+          - name: Linux (TSan)
+            flags: "-fsanitize=thread -fno-omit-frame-pointer -g"
+            run_cmd: "./build-san/jmoney_tests"
+
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Sanitizers)
+        run: >
+          cmake -B build-san -G "Unix Makefiles"
+          -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DJMONEY_BUILD_TESTS=ON
+          -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
+          -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.flags }}"
+
+      - name: Build with Sanitizers
+        run: cmake --build build-san --parallel
+
+      - name: Run Tests under Sanitizers
+        env:
+          ASAN_OPTIONS: "detect_leaks=1:halt_on_error=1"
+          UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
+          TSAN_OPTIONS: "halt_on_error=1"
+        run: ${{ matrix.run_cmd }}
