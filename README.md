@@ -21,6 +21,9 @@
   <img src="https://img.shields.io/badge/CMake-3.20+-064F8C?style=flat-square&logo=cmake&logoColor=white" alt="CMake 3.20+" />
   <img src="https://img.shields.io/badge/Dependencies-Zero-00E676?style=flat-square" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20Web-24292F?style=flat-square" alt="Platforms" />
+  <a href="LICENSE">
+    <img src="https://img.shields.io/github/license/jonatadev/JMoney?style=flat-square&color=00E676" alt="MIT License" />
+  </a>
   <img src="https://img.shields.io/github/last-commit/jonatadev/JMoney?style=flat-square&color=FF9900" alt="Last Commit" />
 </p>
 
@@ -150,6 +153,18 @@ cmake --build build --target jmoney_benchmarks --parallel
 # Run the micro-benchmark suite (outputs a Markdown table)
 ./build/jmoney_benchmarks
 ```
+
+#### Reference Results (GCC 15.2.0 `-O2`, Windows x64)
+
+| Operation | Latency (`ns/op`) | Throughput (`op/s`) |
+| :--- | ---: | ---: |
+| `LedgerEngine::format_currency (BRL)` | 316 ns | 3,161,135 op/s |
+| `LedgerEngine::normalize_date (DD/MM/YYYY)` | 397 ns | 2,521,022 op/s |
+| `LedgerEngine::parse_amount_input (BR)` | 717 ns | 1,393,887 op/s |
+| `ScreenBuffer::render_ansi_diff (0 dirty cells)` | 39.4 µs | 25,398 FPS |
+| `ScreenBuffer::render_ansi_diff (1 dirty cell)` | 40.4 µs | 24,775 FPS |
+| `JMoneyApp::render_to_buffer (TelemetryCrt)` | 143.1 µs | 6,988 FPS |
+| `LedgerEngine::query_statement (1k entries)` | 423.1 µs | 2,363 op/s |
 
 ### Non-Interactive Self-Test Mode (`--self-test`)
 
