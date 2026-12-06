@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(JMONEY_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 set(JMONEY_CORE_SOURCES
+    src/domain/formatting.cpp
     src/domain/ledger.cpp
     src/domain/persistence.cpp
     src/domain/bacen_client.cpp

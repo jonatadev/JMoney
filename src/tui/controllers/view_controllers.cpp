@@ -392,30 +392,29 @@ void JMoneyApp::handle_form_key(const KeyEvent& ev) {
 }
 
 void JMoneyApp::submit_deposit_form() {
-    auto cents = domain::LedgerEngine::parse_amount_input(form_values_[2]);
+    auto cents = domain::format::parse_amount_input(form_values_[2]);
     if (!cents) {
         status_banner_ = "INVALID AMOUNT! ENTER A POSITIVE AMOUNT (E.G.: 1500.00 OR 1500,50).";
         status_is_error_ = true;
         return;
     }
-    std::string err;
-    int64_t new_id = 0;
-    if (engine_.record_deposit(
-            form_values_[0], form_values_[1], *cents,
-            form_values_[5], form_values_[3], form_values_[4], 0, err, &new_id)) {
+    auto res = engine_.try_record_deposit(
+        form_values_[0], form_values_[1], *cents,
+        form_values_[5], form_values_[3], form_values_[4], 0);
+    if (res) {
         filter_.account_number = form_values_[0];
         refresh_statement();
         view_ = ViewMode::MainLedger;
-        status_banner_ = "DEPOSIT/CREDIT ID# " + std::to_string(new_id) + " (" +
-                         domain::LedgerEngine::format_currency(*cents, true) + ") RECORDED SUCCESSFULLY!";
+        status_banner_ = "DEPOSIT/CREDIT ID# " + std::to_string(*res) + " (" +
+                         domain::format::format_currency(*cents, true) + ") RECORDED SUCCESSFULLY!";
         status_is_error_ = false;
     } else {
-        open_security_modal("BANKING VALIDATION ERROR", err, "CHECK THE CREDIT TRANSACTION FIELDS");
+        open_security_modal("BANKING VALIDATION ERROR", res.error(), "CHECK THE CREDIT TRANSACTION FIELDS");
     }
 }
 
 void JMoneyApp::submit_withdrawal_form() {
-    auto cents = domain::LedgerEngine::parse_amount_input(form_values_[2]);
+    auto cents = domain::format::parse_amount_input(form_values_[2]);
     if (!cents) {
         status_banner_ = "INVALID AMOUNT! ENTER A POSITIVE AMOUNT (E.G.: 450.00).";
         status_is_error_ = true;
@@ -433,49 +432,46 @@ void JMoneyApp::submit_withdrawal_form() {
             linked_id = std::stoll(num_str);
         }
     }
-    std::string err;
-    int64_t new_id = 0;
-    if (engine_.record_withdrawal(
-            form_values_[0], form_values_[1], *cents,
-            desc, form_values_[3], form_values_[4], linked_id, err, &new_id)) {
+    auto res = engine_.try_record_withdrawal(
+        form_values_[0], form_values_[1], *cents,
+        desc, form_values_[3], form_values_[4], linked_id);
+    if (res) {
         filter_.account_number = form_values_[0];
         refresh_statement();
         view_ = ViewMode::MainLedger;
-        status_banner_ = "WITHDRAWAL/DEBIT ID# " + std::to_string(new_id) + " (" +
-                         domain::LedgerEngine::format_currency(*cents, true) + ") RECORDED IN GENERAL LEDGER!";
+        status_banner_ = "WITHDRAWAL/DEBIT ID# " + std::to_string(*res) + " (" +
+                         domain::format::format_currency(*cents, true) + ") RECORDED IN GENERAL LEDGER!";
         status_is_error_ = false;
     } else {
-        open_security_modal("BACEN REGULATORY BLOCK / PCAM240", err, "BACEN COMMUNIQUE 7.485 - MANDATORY GROUP 46 LINKAGE");
+        open_security_modal("BACEN REGULATORY BLOCK / PCAM240", res.error(), "BACEN COMMUNIQUE 7.485 - MANDATORY GROUP 46 LINKAGE");
     }
 }
 
 void JMoneyApp::submit_transfer_form() {
-    auto cents = domain::LedgerEngine::parse_amount_input(form_values_[3]);
+    auto cents = domain::format::parse_amount_input(form_values_[3]);
     if (!cents) {
         status_banner_ = "INVALID TRANSFER AMOUNT!";
         status_is_error_ = true;
         return;
     }
-    std::string err;
-    int64_t deb_id = 0;
-    int64_t cred_id = 0;
-    if (engine_.record_transfer(
-            form_values_[0], form_values_[1], form_values_[2], *cents,
-            form_values_[5], form_values_[4], "01", err, &deb_id, &cred_id)) {
+    auto res = engine_.try_record_transfer(
+        form_values_[0], form_values_[1], form_values_[2], *cents,
+        form_values_[5], form_values_[4], "01");
+    if (res) {
         refresh_statement();
         view_ = ViewMode::MainLedger;
         status_banner_ = "DOUBLE-ENTRY TRANSFER COMPLETED: DEBIT ID# " +
-                         std::to_string(deb_id) + " / CREDIT ID# " + std::to_string(cred_id) + ".";
+                         std::to_string(res->debit_id) + " / CREDIT ID# " + std::to_string(res->credit_id) + ".";
         status_is_error_ = false;
     } else {
-        open_security_modal("INTER-ACCOUNT TRANSFER FAILED", err, "CHECK SOURCE AND DESTINATION ACCOUNTS");
+        open_security_modal("INTER-ACCOUNT TRANSFER FAILED", res.error(), "CHECK SOURCE AND DESTINATION ACCOUNTS");
     }
 }
 
 void JMoneyApp::submit_new_account_form() {
     int64_t open_cents = 0;
     if (!form_values_[5].empty() && form_values_[5] != "0" && form_values_[5] != "0.00" && form_values_[5] != "0,00") {
-        if (auto parsed = domain::LedgerEngine::parse_amount_input(form_values_[5])) {
+        if (auto parsed = domain::format::parse_amount_input(form_values_[5])) {
             open_cents = *parsed;
         }
     }
@@ -489,18 +485,17 @@ void JMoneyApp::submit_new_account_form() {
                         ? "NON-RESIDENT FOREIGN (PCAM240)"
                         : "RESIDENT (BR)";
     acc.opening_balance_cents = open_cents;
-    acc.created_date = domain::LedgerEngine::current_iso_date();
+    acc.created_date = domain::format::current_iso_date();
     acc.active = true;
 
-    std::string err;
-    if (engine_.upsert_account(acc, err)) {
+    if (auto res = engine_.try_upsert_account(acc); res) {
         filter_.account_number = acc.account_number;
         refresh_statement();
         view_ = ViewMode::MainLedger;
         status_banner_ = "PESP580 REGISTRY UPDATED: ACCT " + acc.account_number + " (" + acc.name + ").";
         status_is_error_ = false;
     } else {
-        open_security_modal("PESP580 REGISTRATION ERROR", err, "FILL IN ACCOUNT NUMBER AND HOLDER NAME");
+        open_security_modal("PESP580 REGISTRATION ERROR", res.error(), "FILL IN ACCOUNT NUMBER AND HOLDER NAME");
     }
 }
 
