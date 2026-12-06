@@ -85,6 +85,25 @@ struct BatchBalanceAudit {
     bool is_balanced() const noexcept { return unposted_count > 0 && unposted_debits_cents == unposted_credits_cents; }
 };
 
+struct TrialBalanceRow {
+    std::string account_number;
+    std::string name;
+    std::string account_class;
+    int64_t opening_balance_cents = 0;
+    int64_t total_debits_cents = 0;
+    int64_t total_credits_cents = 0;
+    int64_t closing_balance_cents = 0;
+};
+
+struct TrialBalanceReport {
+    std::vector<TrialBalanceRow> rows;
+    int64_t sum_opening_cents = 0;
+    int64_t sum_debits_cents = 0;
+    int64_t sum_credits_cents = 0;
+    int64_t sum_closing_cents = 0;
+    bool is_balanced() const noexcept { return sum_debits_cents == sum_credits_cents; }
+};
+
 struct BacenIndicators {
     bool live_synced = false;
     double usd_ptax = 5.00;         // SGS Series 1 (USD PTAX Sell)
@@ -106,6 +125,7 @@ public:
     bool save() const; // Saves synchronously in text + atomic binary format (main.dat)
     bool save_binary_snapshot(const std::filesystem::path& bin_path) const;
     bool export_csv(const StatementFilter& filter, const std::filesystem::path& csv_path, std::string& out_error) const;
+    bool export_trial_balance_csv(const std::filesystem::path& csv_path, std::string& out_error, bool posted_only = false) const;
     void seed_demo_data();
 
     // Clients / Accounts
@@ -174,6 +194,7 @@ public:
 
     // Statement Query by Date Range, Cost Center and General Ledger
     std::pair<std::vector<StatementRow>, StatementSummary> query_statement(const StatementFilter& filter) const;
+    TrialBalanceReport compute_trial_balance(bool posted_only = false) const;
 
     // Currency / date formatting and parsing utilities
     static void set_br_number_format(bool use_br) noexcept;

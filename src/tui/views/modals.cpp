@@ -234,6 +234,53 @@ void JMoneyApp::render_active_modal(ScreenBuffer& buf, const ThemePalette& pal) 
             buf.put_text(mx + 3, my + 3 + i, lines[i], (lines[i][0] != ' ' ? box_st : txt_st), mw - 6);
         }
         buf.put_text(mx + 3, my + mh - 2, "[ PRESS ANY KEY OR ESC TO RETURN ]", box_st);
+        return;
+    }
+
+    // 6. Consolidated Trial Balance Modal (`:TRIAL`)
+    if (modal_ == ModalType::TrialBalanceModal) {
+        auto report = engine_.compute_trial_balance(false);
+        int mw = std::min(88, w - 4);
+        int mh = std::min(20, h - 2);
+        int mx = (w - mw) / 2;
+        int my = (h - mh) / 2;
+
+        Style box_st{pal.fg_bright, pal.bg_panel, true};
+        Style txt_st{pal.fg_primary, pal.bg_panel, false};
+        Style cred_st{pal.fg_credit, pal.bg_panel, true};
+        Style deb_st{pal.fg_debit, pal.bg_panel, true};
+
+        buf.draw_double_box(mx, my, mw, mh, box_st, txt_st, true);
+        buf.put_text(mx + 3, my + 1, "CONSOLIDATED TRIAL BALANCE (ALL ACCOUNTS) // DOUBLE-ENTRY SUMMARY", box_st, mw - 6);
+        buf.draw_hline_single(mx, my + 2, mw, box_st, true);
+
+        buf.put_text(mx + 3, my + 3, "ACCOUNT  ACCOUNT NAME", box_st);
+        buf.put_text_right(mx + mw - 30, my + 3, "DEBITS", box_st);
+        buf.put_text_right(mx + mw - 17, my + 3, "CREDITS", box_st);
+        buf.put_text_right(mx + mw - 3, my + 3, "CLOSING BAL", box_st);
+        buf.draw_hline_single(mx, my + 4, mw, txt_st, true);
+
+        int max_rows = std::max(1, mh - 10);
+        for (size_t i = 0; i < report.rows.size() && static_cast<int>(i) < max_rows; ++i) {
+            const auto& r = report.rows[i];
+            int y = my + 5 + static_cast<int>(i);
+            std::string left = pad_or_trunc(r.account_number, 8) + " " + pad_or_trunc(r.name, 26);
+            buf.put_text(mx + 3, y, left, txt_st, mw - 42);
+            buf.put_text_right(mx + mw - 30, y, domain::LedgerEngine::format_currency(r.total_debits_cents, false), deb_st);
+            buf.put_text_right(mx + mw - 17, y, domain::LedgerEngine::format_currency(r.total_credits_cents, false), cred_st);
+            buf.put_text_right(mx + mw - 3, y, domain::LedgerEngine::format_currency(r.closing_balance_cents, false), box_st);
+        }
+
+        int tot_y = my + mh - 4;
+        buf.draw_hline_single(mx, tot_y - 1, mw, box_st, true);
+        std::string bal_tag = report.is_balanced() ? "TOTAL [BALANCED]" : "TOTAL [OPEN DIFF]";
+        buf.put_text(mx + 3, tot_y, bal_tag, report.is_balanced() ? cred_st : deb_st);
+        buf.put_text_right(mx + mw - 30, tot_y, domain::LedgerEngine::format_currency(report.sum_debits_cents, false), deb_st);
+        buf.put_text_right(mx + mw - 17, tot_y, domain::LedgerEngine::format_currency(report.sum_credits_cents, false), cred_st);
+        buf.put_text_right(mx + mw - 3, tot_y, domain::LedgerEngine::format_currency(report.sum_closing_cents, false), box_st);
+
+        buf.draw_hline_single(mx, my + mh - 3, mw, box_st, true);
+        buf.put_text(mx + 3, my + mh - 2, "[X] EXPORT TRIAL BALANCE CSV (data/trial_balance.csv)      [ENTER/ESC] CLOSE", box_st, mw - 6);
     }
 }
 

@@ -32,6 +32,8 @@
     F10: 26,
     F11: 27,
     F12: 28,
+    WheelUp: 29,
+    WheelDown: 30,
   };
 
   const STORAGE_KEY = "jmoney_ledger_dat_v2";
@@ -45,6 +47,9 @@
   const btnScanline = document.getElementById("btn-scanline");
   const btnRestart = document.getElementById("btn-restart");
   const btnCsv = document.getElementById("btn-csv");
+  const btnBackup = document.getElementById("btn-backup");
+  const btnRestore = document.getElementById("btn-restore");
+  const inputRestore = document.getElementById("input-restore");
   const btnBacen = document.getElementById("btn-bacen");
   const btnReset = document.getElementById("btn-reset");
 
@@ -63,6 +68,7 @@
   let cExportCsv = null;
   let cSetBacenRates = null;
   let cResetDemo = null;
+  let cReloadFromVfs = null;
 
   function schedulePersist() {
     if (!wasm || !wasm.FS) return;
@@ -265,6 +271,64 @@
     });
 
     btnCsv.addEventListener("click", downloadCsv);
+
+    if (btnBackup) {
+      btnBackup.addEventListener("click", () => {
+        if (!wasm || !wasm.FS) return;
+        try {
+          const content = wasm.FS.readFile(LEDGER_VFS_PATH, { encoding: "utf8" });
+          const blob = new Blob([content], { type: "text/plain;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "jmoney_ledger_backup.dat";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          storageStatus.textContent = "STORAGE: BACKUP SAVED";
+        } catch (_) {
+          // Ledger file not initialized yet
+        }
+        if (term) term.focus();
+      });
+    }
+
+    if (btnRestore && inputRestore) {
+      btnRestore.addEventListener("click", () => {
+        inputRestore.value = "";
+        inputRestore.click();
+      });
+      inputRestore.addEventListener("change", async () => {
+        const file = inputRestore.files && inputRestore.files[0];
+        if (!file || !wasm || !wasm.FS || !cReloadFromVfs) return;
+        try {
+          const text = await file.text();
+          if (!text.includes("ACC|")) {
+            window.alert("Invalid JMoney backup file (missing ACC| account records).");
+            return;
+          }
+          try {
+            wasm.FS.mkdir("data");
+          } catch (_) {
+            // Already exists
+          }
+          wasm.FS.writeFile(LEDGER_VFS_PATH, text);
+          const ok = cReloadFromVfs();
+          if (ok) {
+            localStorage.setItem(STORAGE_KEY, text);
+            storageStatus.textContent = "STORAGE: RESTORED";
+            exitOverlay.classList.add("hidden");
+            renderFrame();
+          }
+        } catch (err) {
+          window.alert("Failed to restore backup: " + String(err));
+        } finally {
+          if (term) term.focus();
+        }
+      });
+    }
+
     btnBacen.addEventListener("click", syncBacenIndicators);
 
     btnReset.addEventListener("click", () => {
@@ -355,6 +419,16 @@
     attachPixelGridRenderer();
     fitAddon.fit();
 
+    container.addEventListener(
+      "wheel",
+      (ev) => {
+        if (!cKeyEvent || !cIsRunning || !cIsRunning()) return;
+        ev.preventDefault();
+        sendKey(ev.deltaY < 0 ? KeyCode.WheelUp : KeyCode.WheelDown, 0, false, false);
+      },
+      { passive: false }
+    );
+
     // Hide xterm native cursor (JMoney draws its own blinking block cursor)
     term.write("\x1b[?25l\x1b[2J\x1b[H");
 
@@ -431,6 +505,7 @@
         "number",
       ]);
       cResetDemo = wasm.cwrap("jmoney_reset_demo", null, []);
+      cReloadFromVfs = wasm.cwrap("jmoney_reload_from_vfs", "number", []);
 
       restoreFromStorage();
       cInit();

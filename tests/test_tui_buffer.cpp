@@ -134,6 +134,21 @@ TEST_CASE("JMoneyApp headless keyboard navigation and modal transitions") {
 
     app.dispatch_key(KeyEvent{KeyCode::Escape, 0, false, false});
 
+    // Mouse wheel scroll in General Ledger
+    app.dispatch_key(KeyEvent{KeyCode::WheelDown, 0, false, false});
+    app.dispatch_key(KeyEvent{KeyCode::WheelUp, 0, false, false});
+
+    // Open Trial Balance modal via ':TRIAL' command
+    app.dispatch_key(KeyEvent{KeyCode::Char, ':', false, false});
+    for (char c : std::string("TRIAL")) {
+        app.dispatch_key(KeyEvent{KeyCode::Char, c, false, false});
+    }
+    app.dispatch_key(KeyEvent{KeyCode::Enter, 0, false, false});
+    app.force_full_redraw();
+    std::string trial_frame = app.step_frame(104, 30);
+    CHECK(trial_frame.find("CONSOLIDATED TRIAL BALANCE") != std::string::npos);
+    app.dispatch_key(KeyEvent{KeyCode::Escape, 0, false, false});
+
     // Press Ctrl+Q to exit cleanly
     app.dispatch_key(KeyEvent{KeyCode::Char, 'Q', false, true});
     CHECK_FALSE(app.is_running());

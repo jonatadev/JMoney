@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(JMoney VERSION 2.10.04 LANGUAGES CXX)
+project(JMoney VERSION 2.11.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,7 +41,7 @@ if(EMSCRIPTEN)
         -sENVIRONMENT=web
         -sNO_EXIT_RUNTIME=1
         -sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,FS
-        -sEXPORTED_FUNCTIONS=_jmoney_init,_jmoney_tick,_jmoney_key_event,_jmoney_is_running,_jmoney_restart,_jmoney_force_redraw,_jmoney_export_csv,_jmoney_set_bacen_rates,_jmoney_reset_demo
+        -sEXPORTED_FUNCTIONS=_jmoney_init,_jmoney_tick,_jmoney_key_event,_jmoney_is_running,_jmoney_restart,_jmoney_force_redraw,_jmoney_export_csv,_jmoney_set_bacen_rates,_jmoney_reset_demo,_jmoney_reload_from_vfs
     )
 else()
     if(MINGW)

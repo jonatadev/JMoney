@@ -559,6 +559,12 @@ void JMoneyApp::execute_command_prompt(std::string_view cmd_raw) {
         }
         return;
     }
+    if (cmd == "TRIAL" || cmd == "BALANCE" || cmd == "BALANCETE") {
+        modal_ = ModalType::TrialBalanceModal;
+        status_banner_ = "TRIAL BALANCE OPENED. PRESS [X] TO EXPORT CSV OR [ESC] TO CLOSE.";
+        status_is_error_ = false;
+        return;
+    }
     if (cmd == "QUICK" || cmd == "RAPIDO") {
         open_quick_entry_modal('C');
         return;
@@ -653,6 +659,27 @@ void JMoneyApp::execute_command_prompt(std::string_view cmd_raw) {
 }
 
 void JMoneyApp::handle_modal_key(const KeyEvent& ev) {
+    if (modal_ == ModalType::TrialBalanceModal) {
+        if (ev.code == KeyCode::Escape || ev.code == KeyCode::Enter) {
+            modal_ = ModalType::None;
+            return;
+        }
+        if (ev.code == KeyCode::Char && (ev.ch == 'x' || ev.ch == 'X')) {
+            std::string err;
+            auto csv_path = engine_.data_path().parent_path() / "trial_balance.csv";
+            if (engine_.export_trial_balance_csv(csv_path, err, false)) {
+                status_banner_ = "TRIAL BALANCE EXPORTED TO CSV: " + csv_path.generic_string();
+                status_is_error_ = false;
+            } else {
+                status_banner_ = err;
+                status_is_error_ = true;
+            }
+            modal_ = ModalType::None;
+            return;
+        }
+        return;
+    }
+
     if (modal_ == ModalType::HelpOverlay || modal_ == ModalType::SecurityAlertModal) {
         if (ev.code == KeyCode::Escape || ev.code == KeyCode::Enter || ev.code == KeyCode::F1 ||
             ev.code == KeyCode::F9 || ev.code == KeyCode::Char) {
@@ -739,11 +766,11 @@ void JMoneyApp::handle_modal_key(const KeyEvent& ev) {
             modal_ = ModalType::None;
             return;
         }
-        if (ev.code == KeyCode::Up || (ev.code == KeyCode::Char && (ev.ch == 'k' || ev.ch == 'K'))) {
+        if (ev.code == KeyCode::Up || ev.code == KeyCode::WheelUp || (ev.code == KeyCode::Char && (ev.ch == 'k' || ev.ch == 'K'))) {
             picker_idx_ = (picker_idx_ - 1 + total_options) % total_options;
             return;
         }
-        if (ev.code == KeyCode::Down || (ev.code == KeyCode::Char && (ev.ch == 'j' || ev.ch == 'J'))) {
+        if (ev.code == KeyCode::Down || ev.code == KeyCode::WheelDown || (ev.code == KeyCode::Char && (ev.ch == 'j' || ev.ch == 'J'))) {
             picker_idx_ = (picker_idx_ + 1) % total_options;
             return;
         }
@@ -974,13 +1001,13 @@ void JMoneyApp::handle_splash_key(const KeyEvent& ev) {
 void JMoneyApp::handle_ledger_key(const KeyEvent& ev) {
     int count = static_cast<int>(rows_.size());
 
-    if (ev.code == KeyCode::Up || (ev.code == KeyCode::Char && (ev.ch == 'k' || ev.ch == 'K'))) {
+    if (ev.code == KeyCode::Up || ev.code == KeyCode::WheelUp || (ev.code == KeyCode::Char && (ev.ch == 'k' || ev.ch == 'K'))) {
         if (count > 0) {
             selected_row_ = std::max(0, selected_row_ - 1);
         }
         return;
     }
-    if (ev.code == KeyCode::Down || (ev.code == KeyCode::Char && (ev.ch == 'j' || ev.ch == 'J'))) {
+    if (ev.code == KeyCode::Down || ev.code == KeyCode::WheelDown || (ev.code == KeyCode::Char && (ev.ch == 'j' || ev.ch == 'J'))) {
         if (count > 0) {
             selected_row_ = std::min(count - 1, selected_row_ + 1);
         }

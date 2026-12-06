@@ -606,7 +606,7 @@ static void handle_winch_signal(int /*sig*/) {
 }
 
 static void handle_exit_signal(int sig) {
-    constexpr char kRestoreSeq[] = "\x1b[0m\x1b[?25h\x1b[?1049l";
+    constexpr char kRestoreSeq[] = "\x1b[?1006l\x1b[?1000l\x1b[0m\x1b[?25h\x1b[?1049l";
     [[maybe_unused]] ssize_t ignored = ::write(STDOUT_FILENO, kRestoreSeq, sizeof(kRestoreSeq) - 1);
     if (g_termios_saved) {
         ::tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_orig_termios);
@@ -631,13 +631,16 @@ void Terminal::init_os_terminal() {
     std::signal(SIGWINCH, handle_winch_signal);
 #endif
 
-    std::fwrite("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H", 1, 19, stdout);
+    // Alternate screen buffer, hide cursor, clear, and enable SGR mouse wheel tracking
+    constexpr char kInitSeq[] = "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H\x1b[?1000h\x1b[?1006h";
+    std::fwrite(kInitSeq, 1, sizeof(kInitSeq) - 1, stdout);
     std::fflush(stdout);
     set_window_title("\xF0\x9F\x8F\xA6 JMONEY // JMONEY BANK S.A. [ULTRA-LEDGER & SISBACEN v2.10.04]");
 }
 
 void Terminal::restore_os_terminal() {
-    std::fwrite("\x1b[0m\x1b[?25h\x1b[?1049l", 1, 18, stdout);
+    constexpr char kRestoreSeq[] = "\x1b[?1006l\x1b[?1000l\x1b[0m\x1b[?25h\x1b[?1049l";
+    std::fwrite(kRestoreSeq, 1, sizeof(kRestoreSeq) - 1, stdout);
     std::fflush(stdout);
     if (g_termios_saved) {
         tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_orig_termios);
@@ -702,6 +705,17 @@ KeyEvent parse_csi_sequence() {
 
     if (seq.empty()) {
         return {KeyCode::Escape, 0, false, false};
+    }
+
+    // SGR mouse events: \x1b[<btn;col;rowM (64=WheelUp, 65=WheelDown)
+    if (seq[0] == '<' && (seq.back() == 'M' || seq.back() == 'm')) {
+        size_t semi = seq.find(';');
+        if (semi != std::string::npos && semi > 1) {
+            std::string btn_str = seq.substr(1, semi - 1);
+            if (btn_str == "64") return {KeyCode::WheelUp, 0, false, false};
+            if (btn_str == "65") return {KeyCode::WheelDown, 0, false, false};
+        }
+        return KeyEvent{};
     }
 
     // Linux virtual console F1..F5: \x1b[[A .. \x1b[[E

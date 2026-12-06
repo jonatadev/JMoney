@@ -381,4 +381,38 @@ bool LedgerEngine::export_csv(const StatementFilter& filter, const std::filesyst
     }
 }
 
+bool LedgerEngine::export_trial_balance_csv(const std::filesystem::path& csv_path, std::string& out_error, bool posted_only) const {
+    try {
+        if (csv_path.has_parent_path()) {
+            std::filesystem::create_directories(csv_path.parent_path());
+        }
+        std::ofstream out(csv_path, std::ios::trunc);
+        if (!out.is_open()) {
+            out_error = "UNABLE TO CREATE TRIAL BALANCE CSV FILE: " + csv_path.string();
+            return false;
+        }
+
+        auto report = compute_trial_balance(posted_only);
+        out << "ACCOUNT,NAME,CLASS,OPENING_BALANCE,TOTAL_DEBITS,TOTAL_CREDITS,CLOSING_BALANCE\n";
+        for (const auto& r : report.rows) {
+            out << "\"" << r.account_number << "\","
+                << "\"" << r.name << "\","
+                << "\"" << r.account_class << "\","
+                << (static_cast<double>(r.opening_balance_cents) / 100.0) << ","
+                << (static_cast<double>(r.total_debits_cents) / 100.0) << ","
+                << (static_cast<double>(r.total_credits_cents) / 100.0) << ","
+                << (static_cast<double>(r.closing_balance_cents) / 100.0) << "\n";
+        }
+        out << "\"TOTAL\",\"CONSOLIDATED\",\"ALL\","
+            << (static_cast<double>(report.sum_opening_cents) / 100.0) << ","
+            << (static_cast<double>(report.sum_debits_cents) / 100.0) << ","
+            << (static_cast<double>(report.sum_credits_cents) / 100.0) << ","
+            << (static_cast<double>(report.sum_closing_cents) / 100.0) << "\n";
+        return true;
+    } catch (const std::exception& ex) {
+        out_error = ex.what();
+        return false;
+    }
+}
+
 } // namespace jmoney::domain

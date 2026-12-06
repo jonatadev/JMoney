@@ -50,7 +50,7 @@ JMONEY_EXPORT void jmoney_key_event(int key_code, int ch, int ctrl, int alt) {
     if (!g_app) {
         return;
     }
-    if (key_code < 0 || key_code > static_cast<int>(jmoney::tui::KeyCode::F12)) {
+    if (key_code < 0 || key_code > static_cast<int>(jmoney::tui::KeyCode::WheelDown)) {
         return;
     }
     jmoney::tui::KeyEvent ev;
@@ -162,6 +162,22 @@ JMONEY_EXPORT void jmoney_reset_demo() {
     g_engine->save();
     g_app->reload_after_external_change();
     g_app->set_status_message("DEMO DATABASE RESTORED SUCCESSFULLY!", false);
+}
+
+JMONEY_EXPORT int jmoney_reload_from_vfs() {
+    if (!g_engine || !g_app) {
+        jmoney_init();
+        return 1;
+    }
+    std::error_code ec;
+    std::filesystem::remove(g_engine->binary_path(), ec);
+    if (!g_engine->load()) {
+        g_app->set_status_message("FAILED TO LOAD RESTORED BACKUP FILE.", true);
+        return 0;
+    }
+    g_app->reload_after_external_change();
+    g_app->set_status_message("LEDGER BACKUP RESTORED SUCCESSFULLY!", false);
+    return 1;
 }
 
 } // extern "C"

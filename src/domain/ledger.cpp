@@ -1076,4 +1076,44 @@ std::pair<std::vector<StatementRow>, StatementSummary> LedgerEngine::query_state
     return {std::move(rows), summary};
 }
 
+TrialBalanceReport LedgerEngine::compute_trial_balance(bool posted_only) const {
+    TrialBalanceReport report;
+    report.rows.reserve(accounts_.size());
+
+    std::unordered_map<std::string, size_t> row_idx;
+    row_idx.reserve(accounts_.size());
+    for (const auto& acc : accounts_) {
+        TrialBalanceRow r;
+        r.account_number = acc.account_number;
+        r.name = acc.name;
+        r.account_class = acc.account_class;
+        r.opening_balance_cents = acc.opening_balance_cents;
+        r.closing_balance_cents = acc.opening_balance_cents;
+        row_idx[to_upper(acc.account_number)] = report.rows.size();
+        report.rows.push_back(std::move(r));
+    }
+
+    for (const auto& e : entries_) {
+        if (posted_only && e.status != EntryStatus::Posted) {
+            continue;
+        }
+        auto it = row_idx.find(to_upper(e.account_number));
+        if (it != row_idx.end()) {
+            auto& r = report.rows[it->second];
+            r.total_debits_cents += e.debit_cents;
+            r.total_credits_cents += e.credit_cents;
+        }
+    }
+
+    for (auto& r : report.rows) {
+        r.closing_balance_cents = r.opening_balance_cents + r.total_credits_cents - r.total_debits_cents;
+        report.sum_opening_cents += r.opening_balance_cents;
+        report.sum_debits_cents += r.total_debits_cents;
+        report.sum_credits_cents += r.total_credits_cents;
+        report.sum_closing_cents += r.closing_balance_cents;
+    }
+
+    return report;
+}
+
 } // namespace jmoney::domain
