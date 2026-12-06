@@ -1,0 +1,10 @@
+# Normalize line endings across Windows, Linux, and macOS (inspired by bloomberg/bde)
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.rc text eol=crlf
+
+*.png binary
+*.ico binary
+*.wasm binary
+data/main.dat binary

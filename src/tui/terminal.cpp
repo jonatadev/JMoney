@@ -262,13 +262,14 @@ std::string ScreenBuffer::render_ansi() const {
     return out;
 }
 
-std::string ScreenBuffer::render_ansi_diff() {
+std::string_view ScreenBuffer::render_ansi_diff_view() {
     if (prev_cells_.size() != cells_.size()) {
         prev_cells_ = cells_;
-        return render_ansi();
+        diff_scratch_ = render_ansi();
+        return diff_scratch_;
     }
 
-    std::string out;
+    diff_scratch_.clear();
 
     Style current_style{};
     bool style_valid = false;
@@ -282,15 +283,15 @@ std::string ScreenBuffer::render_ansi_diff() {
             if (cell == prev_cells_[idx]) {
                 continue;
             }
-            if (out.empty()) {
-                out.reserve(1024); // Lazy reserve: zero heap allocations on unchanged frames
+            if (diff_scratch_.capacity() < 1024) {
+                diff_scratch_.reserve(1024);
             }
             prev_cells_[idx] = cell;
 
             if (cur_y != y || cur_x != x) {
                 char pos_buf[32];
                 std::snprintf(pos_buf, sizeof(pos_buf), "\x1b[%d;%dH", y + 1, x + 1);
-                out.append(pos_buf);
+                diff_scratch_.append(pos_buf);
                 cur_y = y;
                 cur_x = x;
             }
@@ -306,18 +307,22 @@ std::string ScreenBuffer::render_ansi_diff() {
                     current_style.fg.r, current_style.fg.g, current_style.fg.b,
                     current_style.bg.r, current_style.bg.g, current_style.bg.b
                 );
-                out.append(st_buf);
+                diff_scratch_.append(st_buf);
             }
 
-            out.append(cell.glyph.view());
+            diff_scratch_.append(cell.glyph.view());
             cur_x++;
         }
     }
 
-    if (!out.empty()) {
-        out.append("\x1b[0m");
+    if (!diff_scratch_.empty()) {
+        diff_scratch_.append("\x1b[0m");
     }
-    return out;
+    return diff_scratch_;
+}
+
+std::string ScreenBuffer::render_ansi_diff() {
+    return std::string(render_ansi_diff_view());
 }
 
 const ThemePalette& Terminal::get_palette(ThemeId id) {

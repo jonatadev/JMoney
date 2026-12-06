@@ -212,7 +212,7 @@ void JMoneyApp::run() {
         }
 
         render_to_buffer(buf);
-        std::string delta = buf.render_ansi_diff();
+        std::string_view delta = buf.render_ansi_diff_view();
         if (!delta.empty()) {
             term.flush_frame(delta);
         }

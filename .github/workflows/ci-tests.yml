@@ -14,9 +14,18 @@ jobs:
           - os: ubuntu-latest
             name: Linux (GCC)
             generator: Unix Makefiles
+            cc: gcc
+            cxx: g++
+          - os: ubuntu-latest
+            name: Linux (Clang)
+            generator: Unix Makefiles
+            cc: clang
+            cxx: clang++
           - os: windows-latest
             name: Windows (MinGW)
             generator: MinGW Makefiles
+            cc: gcc
+            cxx: g++
 
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -26,7 +35,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Configure CMake
-        run: cmake -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_TESTS=ON -DJMONEY_BUILD_BENCHMARKS=ON
+        run: >
+          cmake -B build -G "${{ matrix.generator }}"
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=${{ matrix.cc }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DJMONEY_BUILD_TESTS=ON
+          -DJMONEY_BUILD_BENCHMARKS=ON
+          -DJMONEY_WARNINGS_AS_ERRORS=ON
 
       - name: Build JMoney, Tests, and Benchmarks
         run: cmake --build build --parallel
@@ -70,3 +86,39 @@ jobs:
           UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
           TSAN_OPTIONS: "halt_on_error=1"
         run: ${{ matrix.run_cmd }}
+
+  static-analysis:
+    name: Linux (clang-tidy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install clang-tidy
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-tidy clang
+
+      - name: Configure CMake (compile_commands.json)
+        run: >
+          cmake -B build-tidy -G "Unix Makefiles"
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=clang
+          -DCMAKE_CXX_COMPILER=clang++
+          -DJMONEY_BUILD_TESTS=OFF
+
+      - name: Run clang-tidy on src/
+        run: |
+          clang-tidy -p build-tidy \
+            src/main.cpp \
+            src/domain/ledger.cpp \
+            src/domain/persistence.cpp \
+            src/domain/bacen_client.cpp \
+            src/tui/terminal.cpp \
+            src/tui/app.cpp \
+            src/tui/views/splash_view.cpp \
+            src/tui/views/ledger_view.cpp \
+            src/tui/views/sisbacen_form_view.cpp \
+            src/tui/views/telemetry_view.cpp \
+            src/tui/views/modals.cpp
