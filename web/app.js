@@ -297,11 +297,44 @@
     });
   }
 
+  function attachPixelGridRenderer() {
+    if (!term) return;
+    const loadCanvasFallback = () => {
+      if (window.CanvasAddon && typeof window.CanvasAddon.CanvasAddon === "function") {
+        try {
+          term.loadAddon(new window.CanvasAddon.CanvasAddon());
+        } catch (_) {
+          // Keep default DOM renderer if Canvas addon fails
+        }
+      }
+    };
+
+    if (window.WebglAddon && typeof window.WebglAddon.WebglAddon === "function") {
+      try {
+        const webgl = new window.WebglAddon.WebglAddon();
+        webgl.onContextLoss(() => {
+          webgl.dispose();
+          loadCanvasFallback();
+          if (cForceRedraw) cForceRedraw();
+          renderFrame();
+        });
+        term.loadAddon(webgl);
+        return;
+      } catch (_) {
+        // WebGL unavailable or blocked; fall back to Canvas renderer
+      }
+    }
+    loadCanvasFallback();
+  }
+
   function setupTerminal() {
     term = new window.Terminal({
       fontFamily: '"JetBrains Mono", "Cascadia Mono", "Consolas", monospace',
       fontSize: 14,
-      lineHeight: 1.08,
+      lineHeight: 1.0,
+      letterSpacing: 0,
+      customGlyphs: true,
+      rescaleOverlappingGlyphs: true,
       cursorBlink: false,
       cursorStyle: "block",
       scrollback: 0,
@@ -319,6 +352,7 @@
 
     const container = document.getElementById("terminal-container");
     term.open(container);
+    attachPixelGridRenderer();
     fitAddon.fit();
 
     // Hide xterm native cursor (JMoney draws its own blinking block cursor)
@@ -351,11 +385,27 @@
     };
 
     window.addEventListener("resize", onResize);
+    if (document.fonts && typeof document.fonts.addEventListener === "function") {
+      document.fonts.addEventListener("loadingdone", onResize);
+    }
     term.focus();
+  }
+
+  async function waitForFonts(timeoutMs = 1500) {
+    if (!document.fonts || !document.fonts.ready) return;
+    try {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+      ]);
+    } catch (_) {
+      // Proceed with fallback monospace font
+    }
   }
 
   async function boot() {
     setupUiControls();
+    await waitForFonts();
     setupTerminal();
 
     if (typeof window.createJMoneyModule !== "function") {
