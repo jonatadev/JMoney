@@ -61,5 +61,29 @@ else()
     endif()
 
     target_include_directories(jmoney PRIVATE src)
+
+    option(JMONEY_BUILD_TESTS "Build JMoney C++23 unit tests (doctest)" ON)
+    if(JMONEY_BUILD_TESTS)
+        enable_testing()
+
+        add_executable(jmoney_tests
+            tests/test_main.cpp
+            tests/test_ledger_domain.cpp
+            tests/test_tui_buffer.cpp
+            src/domain/ledger.cpp
+            src/tui/terminal.cpp
+            src/tui/app.cpp
+        )
+
+        target_include_directories(jmoney_tests PRIVATE src)
+        target_include_directories(jmoney_tests SYSTEM PRIVATE tests/third_party)
+
+        if(WIN32)
+            target_link_libraries(jmoney_tests PRIVATE winhttp)
+        endif()
+
+        add_test(NAME jmoney_unit_tests COMMAND jmoney_tests)
+        add_test(NAME jmoney_self_test COMMAND jmoney --self-test WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+    endif()
 endif()
 

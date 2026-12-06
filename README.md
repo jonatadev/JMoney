@@ -4,6 +4,9 @@
   <a href="https://jonatadev.github.io/JMoney/">
     <img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-00E676?style=for-the-badge&logo=githubpages&logoColor=black" alt="Live Demo" />
   </a>
+  <a href="https://github.com/jonatadev/JMoney/actions/workflows/ci-tests.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/jonatadev/JMoney/ci-tests.yml?branch=main&style=for-the-badge&label=C%2B%2B23%20Tests&logo=githubactions&logoColor=white" alt="C++23 Tests" />
+  </a>
   <a href="https://github.com/jonatadev/JMoney/actions/workflows/deploy-pages.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/jonatadev/JMoney/deploy-pages.yml?branch=main&style=for-the-badge&label=WASM%20Build&logo=githubactions&logoColor=white" alt="WASM Build" />
   </a>
@@ -119,6 +122,22 @@ This project uses exclusively the **C++23 Standard Library (STL)** and native OS
    .\build\jmoney.exe
    ```
 
+### Unit Tests (`doctest` + CTest)
+
+JMoney includes an offline C++23 unit test suite powered by the single-header [**doctest**](https://github.com/doctest/doctest) (`tests/third_party/doctest.h`) covering the accounting engine, BACEN `PCAM240` Group 46 compliance, double-entry batch posting, CRC32 persistence/fallback, CSV export, `ScreenBuffer` ANSI diffing, and headless TUI navigation:
+
+```bash
+# Configure & build with tests enabled (ON by default)
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_TESTS=ON
+cmake --build build
+
+# Run all tests via CTest (unit tests + --self-test)
+ctest --test-dir build --output-on-failure
+
+# Or run the doctest binary directly with verbose output
+./build/jmoney_tests --success
+```
+
 ### Non-Interactive Self-Test Mode (`--self-test`)
 
 To validate the accounting engine, file persistence, CSV export, BACEN REST API connectivity, and rendering of all 4 TUI views in CI/CD pipelines or headless terminals:
@@ -152,6 +171,11 @@ JMoney/
 │   ├── index.html             # WebAssembly CRT shell (xterm.js)
 │   ├── style.css              # CRT monitor styling and shortcut dock
 │   └── app.js                 # WASM bridge, localStorage persistence, and live BACEN sync
+├── tests/
+│   ├── third_party/doctest.h  # Vendored doctest v2.4.11 single-header (test-only, MIT)
+│   ├── test_main.cpp          # doctest test runner entrypoint
+│   ├── test_ledger_domain.cpp # Accounting, double-entry, PCAM240, CRC32 & CSV unit tests
+│   └── test_tui_buffer.cpp    # ScreenBuffer ANSI diff & headless JMoneyApp unit tests
 └── src/
     ├── main.cpp               # Native entrypoint and --self-test verification routine
     ├── web_main.cpp           # Emscripten / WebAssembly exported C bridge

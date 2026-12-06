@@ -1,0 +1,35 @@
+name: C++23 Build & Tests
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux (GCC)
+            generator: Unix Makefiles
+          - os: windows-latest
+            name: Windows (MinGW)
+            generator: MinGW Makefiles
+
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -B build -G "${{ matrix.generator }}" -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_TESTS=ON
+
+      - name: Build JMoney and Tests
+        run: cmake --build build --parallel
+
+      - name: Run CTest Suite
+        run: ctest --test-dir build --output-on-failure
