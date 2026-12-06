@@ -368,3 +368,33 @@ TEST_CASE("Revision tracking, zero-copy account lookup, and thread-safe currency
         }
     });
 }
+
+TEST_CASE("Trial Balance computation and CSV export") {
+    TempLedgerDir tmp;
+    jmoney::domain::LedgerEngine engine(tmp.ledger_path);
+    REQUIRE(engine.load());
+
+    auto report = engine.compute_trial_balance(false);
+    CHECK(report.rows.size() == 5);
+    CHECK(report.sum_opening_cents == 2035000);
+    CHECK(report.sum_debits_cents > 0);
+    CHECK(report.sum_credits_cents > 0);
+    CHECK(report.sum_closing_cents == report.sum_opening_cents + report.sum_credits_cents - report.sum_debits_cents);
+
+    // Export trial balance CSV and verify header + total row
+    std::string err;
+    auto csv_path = tmp.dir / "trial_balance.csv";
+    REQUIRE(engine.export_trial_balance_csv(csv_path, err, false));
+
+    std::ifstream in(csv_path);
+    REQUIRE(in.is_open());
+    std::string header;
+    std::getline(in, header);
+    CHECK(header == "ACCOUNT,NAME,CLASS,OPENING_BALANCE,TOTAL_DEBITS,TOTAL_CREDITS,CLOSING_BALANCE");
+
+    std::string line, last_line;
+    while (std::getline(in, line)) {
+        if (!line.empty()) last_line = line;
+    }
+    CHECK(last_line.find("\"TOTAL\",\"CONSOLIDATED\"") != std::string::npos);
+}

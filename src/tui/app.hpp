@@ -29,7 +29,8 @@ enum class ModalType : uint8_t {
     DateFilterModal,    // [F5] Advanced Filter by Date Range, Cost Center/Group, and Search Text
     AccountPickerModal, // [F6] Dynamic Picker for Analytical, Synthetic, or Consolidated Ledger
     SecurityAlertModal, // [F9] or Double-Entry / Audit Violation (Image 2 Cyber-Amber)
-    EntryDetailModal    // [ENTER] Detailed Entry Audit Inspection + Reversal Option
+    EntryDetailModal,   // [ENTER] Detailed Entry Audit Inspection + Reversal Option
+    TrialBalanceModal   // [:TRIAL] Consolidated Trial Balance by Account + CSV Export
 };
 
 enum class FormSubMode : uint8_t {

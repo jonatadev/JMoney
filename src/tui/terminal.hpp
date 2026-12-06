@@ -38,7 +38,9 @@ enum class KeyCode {
     F9,
     F10,
     F11,
-    F12
+    F12,
+    WheelUp,
+    WheelDown
 };
 
 struct KeyEvent {

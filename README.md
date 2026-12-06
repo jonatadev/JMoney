@@ -349,7 +349,7 @@ JMoney/
 | Key / Shortcut | Action |
 | :--- | :--- |
 | `1`–`5` (on Boot Screen) | Direct Boot Screen shortcuts: `1` General Ledger, `2` New Transaction (`PCAM240`), `3` Statement by Date, `4` CRT Analytics Monitor, `5` Client Registration (`PESP580`) |
-| `↑` / `↓` or `J` / `K` | Navigate boot menu, ledger/statement rows, or form fields |
+| `↑` / `↓`, `J` / `K`, or **Mouse Wheel** | Navigate boot menu, ledger/statement rows (including SGR mouse wheel scroll), or form fields |
 | `←` / `→` + `M` (in General Ledger) | Navigate and execute Top Menu Bar items (`FILE`, `EDIT`, `VIEW`, `REPORTS`, `TOOLS`, `UTILITIES`, `HELP`) |
 | `PageUp` / `PageDown` / `Home` / `End` | Fast scrolling through the General Ledger (`g` / `G` also supported) |
 | `Enter` | In General Ledger: inspect entry audit details and trigger **Accounting Reversal** (`R`). In forms: submit transaction |
@@ -370,7 +370,7 @@ JMoney/
 | `F10` | Cycle between the 4 primary views: **General Ledger (ULTRA-LEDGER)**, **SISBACEN Form (PCAM240/PESP580)**, **3-Tab CRT Monitor**, and **3D Boot Screen** |
 | `1`, `2`, `3` or `Tab` / `←` / `→` (in CRT Monitor) | Switch between the 3 telemetry tabs: `[1]` CRT Oscilloscope & Divergent Flow, `[2]` Liquidity, SELIC Daily Yield & Monthly Heatmap, `[3]` BACEN Audit (`PCAM240`), Live SGS/PTAX API & Custody Ranking |
 | `F12` | Return to the `JMONEY` Boot Screen |
-| `:` (with `↑` / `↓` history) | Activate the bottom command line `=>` (accepts quick commands like `BACEN`, `SYNC`, `DEB 1042 500 "FEE"`, `CRED 1042 900`, `TRF 1042 3010 250`, plus `CSV`, `QUICK`, `BR`, `USD`, `PTAX 5.15`, `PCAM240`, `PESP580`, `CRT`, `QUIT`) |
+| `:` (with `↑` / `↓` history) | Activate the bottom command line `=>` (accepts quick commands like `TRIAL`, `BACEN`, `SYNC`, `DEB 1042 500 "FEE"`, `CRED 1042 900`, `TRF 1042 3010 250`, plus `CSV`, `QUICK`, `BR`, `USD`, `PTAX 5.15`, `PCAM240`, `PESP580`, `CRT`, `QUIT`) |
 | `Esc`, `Q`, or `Ctrl+Q` | Close modals, return from forms to the General Ledger, or exit cleanly restoring the terminal |
 
 ---
@@ -389,7 +389,7 @@ The system includes a native HTTPS client (`WinHTTP` on Windows, `curl` on Linux
 
 ## Running in the Browser via GitHub Pages & WebAssembly
 
-JMoney can also be compiled to **WebAssembly (WASM)** via **Emscripten** and run directly in the browser inside an **xterm.js** terminal emulator, preserving the same TrueColor CRT interface, themes, shortcuts, `localStorage` persistence, and CSV export.
+JMoney can also be compiled to **WebAssembly (WASM)** via **Emscripten** and run directly in the browser inside an **xterm.js** terminal emulator (with WebGL/Canvas rendering), preserving the same TrueColor CRT interface, themes, shortcuts, mouse wheel scrolling, `localStorage` persistence, **`.dat` Backup/Restore**, and CSV export.
 
 ### Automatic GitHub Pages Deployment (Recommended)
 
