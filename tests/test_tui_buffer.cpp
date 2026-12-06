@@ -34,6 +34,10 @@ struct TempTuiDir {
 TEST_CASE("ScreenBuffer differential ANSI rendering and UTF-8 handling") {
     using namespace jmoney::tui;
 
+    // Cache-locality guarantee: Cell is a compact, trivially copyable POD
+    CHECK(std::is_trivially_copyable_v<Cell>);
+    CHECK(sizeof(Cell) <= 16);
+
     ScreenBuffer buf(80, 24);
     Style base{Rgb{36, 232, 92}, Rgb{4, 14, 6}, false};
     Style bright{Rgb{140, 255, 175}, Rgb{4, 14, 6}, true};

@@ -111,11 +111,100 @@ void JMoneyApp::open_security_modal(std::string title, std::string msg1, std::st
     modal_ = ModalType::SecurityAlertModal;
 }
 
+void JMoneyApp::ensure_analytics_cache() {
+    const uint64_t rev = engine_.revision();
+    if (analytics_cache_rev_ == rev) {
+        return;
+    }
+
+    domain::StatementFilter all_filter{};
+    auto [all_rows, all_sum] = engine_.query_statement(all_filter);
+    cached_vault_summary_ = all_sum;
+
+    cached_custody_ranking_.clear();
+    cached_custody_ranking_.reserve(engine_.accounts().size());
+    cached_total_positive_custody_ = 0;
+    cached_resident_custody_ = 0;
+    cached_non_resident_custody_ = 0;
+
+    for (const auto& a : engine_.accounts()) {
+        domain::StatementFilter af{};
+        af.account_number = a.account_number;
+        auto [arows, asum] = engine_.query_statement(af);
+        cached_custody_ranking_.push_back(CustodyRankItem{a, asum.closing_balance_cents});
+        if (asum.closing_balance_cents > 0) {
+            cached_total_positive_custody_ += asum.closing_balance_cents;
+        }
+        if (a.residence.find("FOREIGN") != std::string::npos ||
+            a.residence.find("NON-RESIDENT") != std::string::npos ||
+            a.residence.find("EXTERIOR") != std::string::npos) {
+            cached_non_resident_custody_ += asum.closing_balance_cents;
+        } else {
+            cached_resident_custody_ += asum.closing_balance_cents;
+        }
+    }
+
+    std::sort(cached_custody_ranking_.begin(), cached_custody_ranking_.end(),
+              [](const CustodyRankItem& x, const CustodyRankItem& y) { return x.bal > y.bal; });
+
+    analytics_cache_rev_ = rev;
+}
+
+void JMoneyApp::trigger_bacen_sync_async() {
+#ifdef __EMSCRIPTEN__
+    std::string msg;
+    status_is_error_ = !engine_.fetch_bacen_live_indicators(msg);
+    status_banner_ = msg;
+#else
+    bool expected = false;
+    if (!bacen_sync_in_flight_.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+        status_banner_ = "BACEN REST API SYNC ALREADY IN PROGRESS...";
+        status_is_error_ = false;
+        return;
+    }
+
+    status_banner_ = "SYNCING BACEN SGS/PTAX INDICATORS IN BACKGROUND...";
+    status_is_error_ = false;
+    domain::BacenIndicators base = engine_.bacen_indicators();
+
+    bacen_worker_ = std::jthread([this, base]() mutable {
+        std::string msg;
+        bool ok = domain::LedgerEngine::fetch_bacen_indicators_detached(base, msg);
+        {
+            std::scoped_lock lk(bacen_mtx_);
+            pending_bacen_ = BacenSyncResult{std::move(base), std::move(msg), ok};
+        }
+        bacen_sync_in_flight_.store(false, std::memory_order_release);
+    });
+#endif
+}
+
+void JMoneyApp::poll_bacen_sync_result() {
+#ifndef __EMSCRIPTEN__
+    std::optional<BacenSyncResult> ready;
+    {
+        std::scoped_lock lk(bacen_mtx_);
+        if (pending_bacen_.has_value()) {
+            ready = std::move(pending_bacen_);
+            pending_bacen_.reset();
+        }
+    }
+    if (ready.has_value()) {
+        if (ready->ok) {
+            engine_.apply_bacen_indicators(ready->indicators);
+        }
+        status_banner_ = std::move(ready->message);
+        status_is_error_ = !ready->ok;
+    }
+#endif
+}
+
 void JMoneyApp::run() {
     Terminal term;
     ScreenBuffer buf;
 
     while (running_) {
+        poll_bacen_sync_result();
         auto [w, h] = term.get_size();
         if (buf.width() != w || buf.height() != h) {
             buf.resize(w, h);
@@ -322,14 +411,7 @@ void JMoneyApp::handle_key(const KeyEvent& ev) {
 
     // Global Ctrl+R: Synchronize Live Indicators with BACEN REST API (api.bcb.gov.br)
     if (ev.ctrl && (ev.ch == 'R' || ev.ch == 'r')) {
-        std::string msg;
-        if (engine_.fetch_bacen_live_indicators(msg)) {
-            status_banner_ = msg;
-            status_is_error_ = false;
-        } else {
-            status_banner_ = msg;
-            status_is_error_ = true;
-        }
+        trigger_bacen_sync_async();
         return;
     }
 
@@ -479,14 +561,7 @@ void JMoneyApp::execute_command_prompt(std::string_view cmd_raw) {
     }
 
     if (cmd == "BACEN" || cmd == "SGS" || cmd == "SYNC" || cmd == "API") {
-        std::string msg;
-        if (engine_.fetch_bacen_live_indicators(msg)) {
-            status_banner_ = msg;
-            status_is_error_ = false;
-        } else {
-            status_banner_ = msg;
-            status_is_error_ = true;
-        }
+        trigger_bacen_sync_async();
         return;
     }
     if (cmd == "CSV" || cmd == "EXPORT") {
@@ -894,9 +969,7 @@ void JMoneyApp::handle_splash_key(const KeyEvent& ev) {
         return;
     }
     if (ev.code == KeyCode::Char && (ev.ch == 'b' || ev.ch == 'B')) {
-        std::string msg;
-        status_is_error_ = !engine_.fetch_bacen_live_indicators(msg);
-        status_banner_ = msg;
+        trigger_bacen_sync_async();
         return;
     }
 
@@ -1048,9 +1121,7 @@ void JMoneyApp::handle_ledger_key(const KeyEvent& ev) {
         return;
     }
     if (ev.code == KeyCode::Char && (ev.ch == 'b' || ev.ch == 'B')) {
-        std::string msg;
-        status_is_error_ = !engine_.fetch_bacen_live_indicators(msg);
-        status_banner_ = msg;
+        trigger_bacen_sync_async();
         return;
     }
 
@@ -1410,9 +1481,7 @@ void JMoneyApp::handle_telemetry_key(const KeyEvent& ev) {
         return;
     }
     if (ev.code == KeyCode::Char && (ev.ch == 'b' || ev.ch == 'B')) {
-        std::string msg;
-        status_is_error_ = !engine_.fetch_bacen_live_indicators(msg);
-        status_banner_ = msg;
+        trigger_bacen_sync_async();
         return;
     }
     if (ev.code == KeyCode::Char && ev.ch == ':') {
@@ -1533,9 +1602,9 @@ void JMoneyApp::render_splash_sisbacen(ScreenBuffer& buf, const ThemePalette& pa
 
     buf.draw_hline_single(0, logo_y + 8, w, border_st, true);
 
-    // Calculate live Vault & Ledger Telemetry for the Boot Diagnostic Panel
-    domain::StatementFilter all_filter{};
-    auto [all_rows, all_sum] = engine_.query_statement(all_filter);
+    // Use revision-cached Vault & Ledger Telemetry (O(1) per frame)
+    ensure_analytics_cache();
+    const auto& all_sum = cached_vault_summary_;
     size_t posted_cnt = all_sum.total_entries >= all_sum.unposted_entries
                             ? (all_sum.total_entries - all_sum.unposted_entries)
                             : 0;
@@ -2438,41 +2507,17 @@ void JMoneyApp::render_telemetry_tab_bacen_audit(ScreenBuffer& buf, const ThemeP
         }
     }
 
-    // Right Box: Client Custody Ranking & Resident vs Non-Resident Exposure
+    // Right Box: Client Custody Ranking & Resident vs Non-Resident Exposure (O(1) cached)
     int rx = split_x + 1;
     int rw = w - rx - 3;
     buf.draw_single_box(rx, top_y, rw, panel_h, border_st, norm_st, true);
     buf.put_text(rx + 2, top_y, "[ CLIENT CUSTODY RANKING (VAULT SHARE) ]", bright_st);
 
-    struct AccBal {
-        domain::ClientAccount acc;
-        int64_t bal = 0;
-    };
-    std::vector<AccBal> ranking;
-    int64_t total_positive_custody = 0;
-    int64_t resident_custody = 0;
-    int64_t non_resident_custody = 0;
-
-    for (const auto& a : engine_.accounts()) {
-        domain::StatementFilter af{};
-        af.account_number = a.account_number;
-        auto [arows, asum] = engine_.query_statement(af);
-        ranking.push_back(AccBal{a, asum.closing_balance_cents});
-        if (asum.closing_balance_cents > 0) {
-            total_positive_custody += asum.closing_balance_cents;
-        }
-        if (a.residence.find("FOREIGN") != std::string::npos ||
-            a.residence.find("NON-RESIDENT") != std::string::npos ||
-            a.residence.find("EXTERIOR") != std::string::npos) {
-            non_resident_custody += asum.closing_balance_cents;
-        } else {
-            resident_custody += asum.closing_balance_cents;
-        }
-    }
-
-    std::sort(ranking.begin(), ranking.end(), [](const AccBal& x, const AccBal& y) {
-        return x.bal > y.bal;
-    });
+    ensure_analytics_cache();
+    const auto& ranking = cached_custody_ranking_;
+    const int64_t total_positive_custody = cached_total_positive_custody_;
+    const int64_t resident_custody = cached_resident_custody_;
+    const int64_t non_resident_custody = cached_non_resident_custody_;
 
     int ry = top_y + 2;
     for (size_t i = 0; i < ranking.size() && ry + 1 < top_y + panel_h - 4; ++i) {

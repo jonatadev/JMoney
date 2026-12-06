@@ -3,6 +3,13 @@
 #include "domain/ledger.hpp"
 #include "tui/terminal.hpp"
 
+#include <atomic>
+#include <limits>
+#ifndef __EMSCRIPTEN__
+#include <mutex>
+#include <optional>
+#include <thread>
+#endif
 #include <string>
 #include <vector>
 
@@ -70,6 +77,9 @@ private:
     void reset_form_fields();
     void submit_current_form();
     void execute_command_prompt(std::string_view cmd_raw);
+    void ensure_analytics_cache();
+    void trigger_bacen_sync_async();
+    void poll_bacen_sync_result();
 
     // Sub-renderers
     void render_splash_sisbacen(ScreenBuffer& buf, const ThemePalette& pal);
@@ -158,6 +168,31 @@ private:
 
     // Persistent buffer for step-based rendering (WebAssembly / xterm.js)
     ScreenBuffer web_buf_{104, 32};
+
+    // Revision-keyed analytics cache (eliminates O(A * N log N) per-frame queries)
+    struct CustodyRankItem {
+        domain::ClientAccount acc;
+        int64_t bal = 0;
+    };
+    uint64_t analytics_cache_rev_ = std::numeric_limits<uint64_t>::max();
+    domain::StatementSummary cached_vault_summary_{};
+    std::vector<CustodyRankItem> cached_custody_ranking_{};
+    int64_t cached_total_positive_custody_ = 0;
+    int64_t cached_resident_custody_ = 0;
+    int64_t cached_non_resident_custody_ = 0;
+
+#ifndef __EMSCRIPTEN__
+    // Background BACEN REST API worker (prevents UI freeze during network I/O)
+    struct BacenSyncResult {
+        domain::BacenIndicators indicators;
+        std::string message;
+        bool ok = false;
+    };
+    std::mutex bacen_mtx_;
+    std::optional<BacenSyncResult> pending_bacen_;
+    std::atomic<bool> bacen_sync_in_flight_{false};
+    std::jthread bacen_worker_;
+#endif
 };
 
 } // namespace jmoney::tui

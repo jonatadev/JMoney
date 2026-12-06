@@ -66,10 +66,9 @@ void ScreenBuffer::resize(int width, int height) {
 }
 
 void ScreenBuffer::clear(const Style& default_style) {
-    for (auto& c : cells_) {
-        c.glyph = " ";
-        c.style = default_style;
-    }
+    Cell blank{};
+    blank.style = default_style;
+    std::fill(cells_.begin(), cells_.end(), blank);
 }
 
 void ScreenBuffer::put_glyph(int x, int y, std::string_view utf8_glyph, const Style& style) {
@@ -253,7 +252,7 @@ std::string ScreenBuffer::render_ansi() const {
                 );
                 out.append(buf);
             }
-            out.append(cell.glyph);
+            out.append(cell.glyph.view());
         }
         if (y + 1 < height_) {
             out.append("\r\n");
@@ -270,7 +269,6 @@ std::string ScreenBuffer::render_ansi_diff() {
     }
 
     std::string out;
-    out.reserve(4096);
 
     Style current_style{};
     bool style_valid = false;
@@ -283,6 +281,9 @@ std::string ScreenBuffer::render_ansi_diff() {
             const auto& cell = cells_[idx];
             if (cell == prev_cells_[idx]) {
                 continue;
+            }
+            if (out.empty()) {
+                out.reserve(1024); // Lazy reserve: zero heap allocations on unchanged frames
             }
             prev_cells_[idx] = cell;
 
@@ -308,7 +309,7 @@ std::string ScreenBuffer::render_ansi_diff() {
                 out.append(st_buf);
             }
 
-            out.append(cell.glyph);
+            out.append(cell.glyph.view());
             cur_x++;
         }
     }
@@ -592,7 +593,7 @@ KeyEvent Terminal::read_key(int /*timeout_ms*/) const { return KeyEvent{}; }
 void Terminal::set_window_title(std::string_view /*title*/) {}
 #else
 static struct termios g_orig_termios;
-static bool g_termios_saved = false;
+static volatile sig_atomic_t g_termios_saved = 0;
 static volatile sig_atomic_t g_winch_received = 0;
 
 static void handle_winch_signal(int /*sig*/) {
@@ -600,17 +601,17 @@ static void handle_winch_signal(int /*sig*/) {
 }
 
 static void handle_exit_signal(int sig) {
-    std::fwrite("\x1b[0m\x1b[?25h\x1b[?1049l", 1, 18, stdout);
-    std::fflush(stdout);
+    constexpr char kRestoreSeq[] = "\x1b[0m\x1b[?25h\x1b[?1049l";
+    [[maybe_unused]] ssize_t ignored = ::write(STDOUT_FILENO, kRestoreSeq, sizeof(kRestoreSeq) - 1);
     if (g_termios_saved) {
-        tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_orig_termios);
+        ::tcsetattr(STDIN_FILENO, TCSAFLUSH, &g_orig_termios);
     }
     std::_Exit(128 + sig);
 }
 
 void Terminal::init_os_terminal() {
     if (tcgetattr(STDIN_FILENO, &g_orig_termios) == 0) {
-        g_termios_saved = true;
+        g_termios_saved = 1;
         struct termios raw = g_orig_termios;
         raw.c_lflag &= ~(ECHO | ICANON | ISIG | IEXTEN);
         raw.c_iflag &= ~(IXON | ICRNL | BRKINT | INPCK | ISTRIP);
