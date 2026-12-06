@@ -138,6 +138,19 @@ ctest --test-dir build --output-on-failure
 ./build/jmoney_tests --success
 ```
 
+### Micro-Benchmarks (`ankerl::nanobench`)
+
+JMoney includes an opt-in offline C++23 micro-benchmark suite powered by the single-header [**ankerl::nanobench**](https://github.com/martinus/nanobench) (`benchmarks/third_party/nanobench.h`) measuring currency formatting/parsing, 1k-entry statement queries, CRC32 binary snapshots, `ScreenBuffer` ANSI diffing, and full TUI frame rendering:
+
+```bash
+# Configure & build with benchmarks enabled (Release mode recommended)
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DJMONEY_BUILD_BENCHMARKS=ON
+cmake --build build --target jmoney_benchmarks --parallel
+
+# Run the micro-benchmark suite (outputs a Markdown table)
+./build/jmoney_benchmarks
+```
+
 ### Non-Interactive Self-Test Mode (`--self-test`)
 
 To validate the accounting engine, file persistence, CSV export, BACEN REST API connectivity, and rendering of all 4 TUI views in CI/CD pipelines or headless terminals:
@@ -221,6 +234,9 @@ JMoney/
 │   ├── test_main.cpp          # doctest test runner entrypoint
 │   ├── test_ledger_domain.cpp # Accounting, double-entry, PCAM240, CRC32 & CSV unit tests
 │   └── test_tui_buffer.cpp    # ScreenBuffer ANSI diff & headless JMoneyApp unit tests
+├── benchmarks/
+│   ├── third_party/nanobench.h # Vendored ankerl::nanobench v4.3.11 single-header (MIT)
+│   └── bench_jmoney.cpp        # Core domain & TUI frame micro-benchmarks
 └── src/
     ├── main.cpp               # Native entrypoint and --self-test verification routine
     ├── web_main.cpp           # Emscripten / WebAssembly exported C bridge

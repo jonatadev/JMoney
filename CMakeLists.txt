@@ -85,5 +85,22 @@ else()
         add_test(NAME jmoney_unit_tests COMMAND jmoney_tests)
         add_test(NAME jmoney_self_test COMMAND jmoney --self-test WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
     endif()
+
+    option(JMONEY_BUILD_BENCHMARKS "Build JMoney C++23 micro-benchmarks (nanobench)" OFF)
+    if(JMONEY_BUILD_BENCHMARKS)
+        add_executable(jmoney_benchmarks
+            benchmarks/bench_jmoney.cpp
+            src/domain/ledger.cpp
+            src/tui/terminal.cpp
+            src/tui/app.cpp
+        )
+
+        target_include_directories(jmoney_benchmarks PRIVATE src)
+        target_include_directories(jmoney_benchmarks SYSTEM PRIVATE benchmarks/third_party)
+
+        if(WIN32)
+            target_link_libraries(jmoney_benchmarks PRIVATE winhttp)
+        endif()
+    endif()
 endif()
 
